@@ -8,7 +8,7 @@
 
 | ゲーム | 公開URL |
 |---|---|
-| CAKE RUN!（冬の町のケーキ配達便・3D配達ゲーム） | https://kenkenta51-max.github.io/sample-game/games/cake-run/ |
+| CAKE RUN!（世界の町のケーキ配達便・3D配達ゲーム） | https://kenkenta51-max.github.io/sample-game/games/cake-run/ |
 | JINGLE ROUTE（サンタのよるみち配達便・3Dランゲーム） | https://kenkenta51-max.github.io/sample-game/games/jingle-route/ |
 | AURORA SLEIGH（トナカイ滑空ゲーム） | https://kenkenta51-max.github.io/sample-game/games/aurora-sleigh/ |
 | じゃが畑ファクトリー（3D箱庭ゲーム） | https://kenkenta51-max.github.io/sample-game/games/jaga-factory/ |
@@ -21,7 +21,7 @@
 
 JINGLE ROUTE は、URLの最後に `?gallery` を付けると町の家8タイプを1軒ずつ見られます。
 
-CAKE RUN! は、タイトルの「DEMO 30s」か URL の `?demo` で約30秒のデモ（4エリア・配達・事故・アイテム・クリア演出）が自動再生されます。`?demo&loop` でくり返し再生します（リール動画の録画用）。
+CAKE RUN! は、タイトルの「DEMO 30s」か URL の `?demo` で約30秒のデモ（6都市・配達・事故・ジャンプ・悪いサンタ・ソリのアップグレード・クリア演出）が自動再生されます。`?demo&loop` でくり返し再生します（リール動画の録画用）。
 
 ## フォルダ構成
 
