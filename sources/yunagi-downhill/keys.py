@@ -9,7 +9,7 @@ def slide(yaw=np.radians(12)):
      pelvis=A(.12,.05,.395),pelvis_rot=(d*.35+t*.85+np.array([0,0,-.45]),d*.80+t*.12+np.array([0,0,.55])),
      chest_rot=(d*.10+t*.80+np.array([0,0,-.60]),d*.93+t*.16+np.array([0,0,.34])),
      head_rot=(d*.70+t*.75+np.array([0,0,-.12]),d*.42+t*.05+np.array([0,0,1.])),
-     handR=dict(pos=A(.91,.33,.078),pole=A(.55,-.7,.45),fingers=d*.75+t*.65+np.array([0,0,-.12]),palm=(0.1,0,-1),curl=.12),
+     handR=dict(pos=A(.86,.31,.026),pole=A(.55,-.7,.45),fingers=d*.75+t*.65+np.array([0,0,-.12]),palm=(0.1,0,-1),curl=.12),
      handL=dict(pos=A(.10,.0,1.06),pole=A(.1,-.9,.9),fingers=-d*.75-t*.1+np.array([0,0,.35]),palm=d*.2-t*.8+np.array([0,0,-.6]),curl=.35),
      footR=dict(pos=A(.27,-.045,zt+.075),pole=A(.62,.75,.75),dir=t*.93+d*.38,up=(0,0,1)),
      footL=dict(pos=A(-.27,-.075,zt+.115),pole=A(-.05,.9,.12),dir=t*.85+d*.45+np.array([0,0,-.45]),up=t*.45+np.array([0,0,.9]),toe=.45))
