@@ -20,7 +20,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 16 / 9
 const orbit = { a: 0, e: 0, z: 1 };
 
 // ---- loading ------------------------------------------------------------------
-const TL = new THREE.TextureLoader().setPath('assets/'), aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+const TL = new THREE.TextureLoader().setPath('assets/'), aniso = Math.min(HI ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
 const tex = async (n, srgb, rep = true) => { const t = await TL.loadAsync(n + '.jpg'); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; };
 function printTexture() {       // an original back print: low sun over a calm sea
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), ink = '#23323c', red = '#b5472c';
@@ -34,7 +34,7 @@ async function boot() {
   const names = { asphalt: 1, asphaltN: 0, cracks: 0, denim: 1, denimN: 0, jerseyN: 0, ocean: 0, brick: 1, brickN: 0, sand: 1, sandN: 0, plaster: 1, plasterN: 0, pave: 1, paveN: 0, cobble: 1, cobbleN: 0, slate: 1, slateN: 0 }, T = {};
   const fix = k => k.replace(/N$/, '_n');
   const [env, pp, rd, sky] = await Promise.all([fetch('assets/env.bin').then(r => r.arrayBuffer()), loadBin('assets/people'), loadBin('assets/rider'), tex('sky', 0, false), ...Object.entries(names).map(async ([k, s]) => { T[k] = await tex(fix(k), s, true); })]);
-  T.print = printTexture(); sky.wrapS = THREE.RepeatWrapping; sky.anisotropy = 1; sky.minFilter = THREE.LinearMipmapLinearFilter;
+  T.print = printTexture(); T.lite = !HI; sky.wrapS = THREE.RepeatWrapping; sky.anisotropy = 1; sky.minFilter = THREE.LinearMipmapLinearFilter;
   return build(T, env, pp, rd, sky);
 }
 
@@ -150,7 +150,7 @@ const map = (() => { const c = $('map'), g = c.getContext('2d'), P = []; for (le
 const hud = () => { $('spd').textContent = Math.round(R.v * 3.6); $('time').textContent = fmt(R.done ? R.tEnd : R.t); $('score').textContent = R.score.toLocaleString('ja-JP'); $('combo').textContent = R.combo > 1 ? `×${R.combo}` : ''; map(R); };
 function finish() { const b = best(), t = R.tEnd, nt = !b.t || t < b.t, ns = !b.p || R.score > b.p; if (nt) b.t = t; if (ns) b.p = R.score; try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { } $('r-time').textContent = fmt(t); $('r-score').textContent = R.score.toLocaleString('ja-JP'); $('r-top').textContent = `${Math.round(R.top * 3.6)} km/h`; $('r-hit').textContent = `${R.hits}回`; $('r-best').textContent = `自己ベスト ${fmt(b.t)} / ${b.p.toLocaleString('ja-JP')}点`; $('r-new').textContent = nt && ns ? 'タイム、得点とも自己ベスト更新' : nt ? 'タイムの自己ベスト更新' : ns ? '得点の自己ベスト更新' : ''; show('result'); $('again').focus({ preventScroll: true }); }
 boot().then(a => {
-  api = a; R = new Ride(api.town, api.seats); R.auto = true; window.__api = api; window.__orbit = orbit; window.__R = R;
+  api = a; R = new Ride(api.town, api.seats); R.auto = true; window.__api = api; window.__orbit = orbit; window.__R = R; window.__hud = () => { popups(); hud(); };
   // run the autopilot to a given moment and draw it: for stills, clips and checks
   window.__seek = (t, fps = 24) => { if (R.t > t || !window.__s) { R.reset(); R.auto = true; api.clearTrail(); window.__s = 1; } const f = 1 / fps; let n = Math.max(0, Math.round((t - R.t) / f)); while (n-- > 0) { if (n < 1) break; for (let i = 0; i < Math.round(f / STEP); i++) R.step(STEP, input()); if (n < 40) api.draw.warm?.(R, f); } api.draw(R, t, 0); for (let i = 0; i < Math.round(f / STEP); i++) R.step(STEP, input()); api.draw(R, t, f); hud(); popups(); };
   if (Q.has('t')) { document.body.classList.add('hide'); show('ride'); window.__seek(+Q.get('t')); } else api.draw(R, 0, 0); hud(); document.body.classList.add('ready'); window.__ready = true; if (Q.has('hold')) return;

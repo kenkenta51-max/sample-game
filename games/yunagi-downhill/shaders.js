@@ -58,21 +58,22 @@ export function roadShader(sh, T) {
   Object.assign(sh.uniforms, { rNear: smear.near, rLen: smear.len, tC: { value: T.cracks }, tD: { value: T.cobble }, tDN: { value: T.cobbleN } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute vec2 su; varying vec2 vSU; varying vec3 vRW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vSU=su; vRW=(modelMatrix*vec4(position,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=1.-gNear;').replace('#include <common>', `#include <common>\n varying vec2 vSU; uniform sampler2D tC,tD,tDN; float gCob; uniform vec4 rNear; uniform float rLen; varying vec3 vRW; float gRough,gNear; ${NOISE}
- vec4 sm(sampler2D t,vec2 uv,vec2 sc,vec2 dir){ vec2 dx=dFdx(uv),dy=dFdy(uv); vec2 L=dir*rLen*sc; vec4 far=textureGrad(t,uv,dx,dy); if(gNear<.01) return far; vec2 X=vec2(dir.y,dir.x)*sc*max(rLen/15.,length(dx/sc)); vec4 a=.34*textureGrad(t,uv,X,L)+.33*textureGrad(t,uv+L*.5,X,L)+.33*textureGrad(t,uv-L*.5,X,L); return mix(far,a,gNear); }`)
+ vec2 gDx,gDy; // slopes of (s,u), taken once so that lookups can sit inside branches
+ vec4 sm(sampler2D t,vec2 uv,vec2 sc,vec2 dir){ vec2 dx=(dir.y>.5?gDx.yx:gDx)*sc,dy=(dir.y>.5?gDy.yx:gDy)*sc; vec2 L=dir*rLen*sc; vec4 far=vec4(0.); if(gNear<.99) far=textureGrad(t,uv,dx,dy); if(gNear<.01) return far; vec2 X=vec2(dir.y,dir.x)*sc*max(rLen/15.,length(dx/sc)); vec4 a=.34*textureGrad(t,uv,X,L)+.33*textureGrad(t,uv+L*.5,X,L)+.33*textureGrad(t,uv-L*.5,X,L); return mix(far,a,gNear); }`)
     .replace('#include <map_fragment>', /* glsl */`
-    vec2 q=vSU.yx; float s=vSU.x,u=vSU.y; gNear=rNear.w*smoothstep(5.2,3.4,distance(vRW.xz,rNear.xz));
-    vec3 a=sm(map,q/2.6,vec2(1./2.6),vec2(0.,1.)).rgb, b=sm(map,q.yx/7.3+.37,vec2(1./7.3),vec2(1.,0.)).rgb; float ag=dot(a,vec3(.333)),bg=dot(b,vec3(.333));
+    gDx=dFdx(vSU); gDy=dFdy(vSU); vec2 q=vSU.yx; float s=vSU.x,u=vSU.y; gNear=rNear.w*smoothstep(5.2,3.4,distance(vRW.xz,rNear.xz));
+    vec3 a=sm(map,q/2.6,vec2(1./2.6),vec2(0.,1.)).rgb, b=${T.lite ? 'vec3(.12+.28*vn(q*3.))' : 'sm(map,q.yx/7.3+.37,vec2(1./7.3),vec2(1.,0.)).rgb'}; float ag=dot(a,vec3(.333)),bg=dot(b,vec3(.333));
     vec3 col=vec3(.205,.198,.190)*pow(ag/.24,1.5)*mix(.75,1.2,smoothstep(.12,.4,bg));
     float big=fb(vec2(s*.05,u*.35)), pat=fb(vec2(s*.35,u*1.1)+20.); col*=.72+.55*big; col*=.86+.3*pat;
     float lane=abs(abs(u)-1.85); float wear=exp(-pow((lane-.78)/.30,2.)); col*=1.+.13*wear; float oil=exp(-pow(lane/.32,2.))*(.4+.6*big); col*=1.-.30*oil;
     // tar-sealed cracks and a few patches
-    float cr=sm(tC,vec2(u,s)/vec2(4.1,5.2)+vec2(.2,0.),1./vec2(4.1,5.2),vec2(0.,1.)).r; float cz=smoothstep(.40,.62,fb(vec2(s*.06+4.,u*.2))); float crack=(1.-smoothstep(.055,.13,cr))*cz; col*=1.-.72*crack;
+    float cr=${T.lite ? '1.' : 'sm(tC,vec2(u,s)/vec2(4.1,5.2)+vec2(.2,0.),1./vec2(4.1,5.2),vec2(0.,1.)).r'}; float cz=smoothstep(.40,.62,fb(vec2(s*.06+4.,u*.2))); float crack=(1.-smoothstep(.055,.13,cr))*cz; col*=1.-.72*crack;
     float seam=smoothstep(.018,.006,abs(u-1.74+.04*sin(s*.4)+.03*vn(vec2(s*2.,1.)))); col*=1.-.55*seam;
     float ps=floor(s/17.); float pr=h21(vec2(ps,3.)); vec2 pc=vec2((ps+.5)*17.,(pr-.5)*4.2),pd=abs(vec2(s,u)-pc)-vec2(1.6+2.*pr,.8); float pb=max(pd.x,pd.y)+.03*vn(vec2(s,u)*6.); float patchM=smoothstep(.02,-.02,pb)*step(.45,h21(vec2(ps,9.)))*(1.-gNear); col=mix(col,vec3(.062,.063,.066)*(ag/.24),patchM*.5);
     col*=1.-.45*smoothstep(.035,.0,abs(pb))*step(.45,h21(vec2(ps,9.)))*(1.-gNear);
     // cobbled parking strips either side, then paint: dashed centre, crossings and stop lines
     float jd=1e3,js=0.; { float d=abs(s-75.); if(d<jd){ jd=d; js=75.; } } { float d=abs(s-240.); if(d<jd){ jd=d; js=240.; } } { float d=abs(s-395.); if(d<jd){ jd=d; js=395.; } } { float d=abs(s-660.); if(d<jd){ jd=d; js=660.; } }
-    bool side=s>2000.; float cut=side?0.:smoothstep(9.0,9.05,jd)*smoothstep(3.42,3.45,abs(u)+.02*vn(vec2(s*3.,1.))); gCob=cut; vec3 cb=sm(tD,q/1.6,vec2(1./1.6),vec2(0.,1.)).rgb*vec3(1.0,.95,.88)*(.62+.7*big); float gut=smoothstep(.06,.03,abs(abs(u)-3.52)); col=mix(col,cb,cut); col=mix(col,vec3(.22,.21,.20)*(.7+.5*ag),gut*(side?0.:step(9.0,jd)));
+    bool side=s>2000.; float cut=side?0.:smoothstep(9.0,9.05,jd)*smoothstep(3.42,3.45,abs(u)+.02*vn(vec2(s*3.,1.))); gCob=cut; vec3 cb=vec3(0.); if(cut>.001) cb=sm(tD,q/1.6,vec2(1./1.6),vec2(0.,1.)).rgb*vec3(1.0,.95,.88)*(.62+.7*big); float gut=smoothstep(.06,.03,abs(abs(u)-3.52)); col=mix(col,cb,cut); col=mix(col,vec3(.22,.21,.20)*(.7+.5*ag),gut*(side?0.:step(9.0,jd)));
     float chip=smoothstep(.30,.62,ag*1.35+.42*fb(vec2(s,u)*vec2(1.2,5.))+.10*vn(vec2(s,u)*40.)); float w1=.055; float ds=side?1.:step(10.5,jd); float dash=smoothstep(w1+.006,w1-.006,abs(u))*step(.5,fract(s/6.))*ds;
     float zb=side?0.:smoothstep(1.45,1.43,abs(jd-4.75))*smoothstep(.02,-.02,abs(fract(u/1.0+.25)-.5)-.26+.0)*step(abs(u),5.1); float sl=side?0.:smoothstep(.17,.15,abs(jd-7.1))*step(.12,(s-js<0.)?u:-u)*step(abs(u),3.3); float wh=max(max(dash,zb),sl)*mix(.40,.95,chip);
     col=mix(col,vec3(.56,.55,.52)*(.75+.5*ag),wh*.88); float ye=0.,dust=0.;
@@ -80,7 +81,7 @@ export function roadShader(sh, T) {
     gRough=mix(.74,.86,ag)-.10*oil-.06*wear-.12*wh-.12*crack-.12*gCob; diffuseColor.rgb=col;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gRough,.3,1.);')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor*=.55;')
-    .replace('#include <normal_fragment_maps>', `vec3 mapN=sm(normalMap,vSU.yx/2.6,vec2(1./2.6),vec2(0.,1.)).xyz*2.-1.; mapN.xy*=.9*(1.-.6*smoothstep(12.,60.,length(vViewPosition))); if(gCob>.01){ vec3 cn=sm(tDN,vSU.yx/1.6,vec2(1./1.6),vec2(0.,1.)).xyz*2.-1.; mapN=mix(mapN,cn,gCob); } normal=normalize(tbn*mapN);`);
+    .replace('#include <normal_fragment_maps>', `vec3 mapN=vec3(0.,0.,1.); if(gCob<.99) mapN=sm(normalMap,vSU.yx/2.6,vec2(1./2.6),vec2(0.,1.)).xyz*2.-1.; mapN.xy*=.9*(1.-.6*smoothstep(12.,60.,length(vViewPosition))); if(gCob>.01){ vec3 cn=sm(tDN,vSU.yx/1.6,vec2(1./1.6),vec2(0.,1.)).xyz*2.-1.; mapN=mix(mapN,cn,gCob); } normal=normalize(tbn*mapN);`);
 }
 // ---- full-screen passes ----------------------------------------------------------------
 const FSV = `varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`;
