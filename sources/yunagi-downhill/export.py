@@ -3,7 +3,7 @@ import numpy as np,json,pickle,os
 from pose import Wd,H,order
 from build_util import normals
 from mathutils_free import quat
-OUT=os.environ.get('OUT','../../games/yunagi-downhill/assets/');NF=192
+OUT=os.environ.get('OUT','../../games/yunagi-downhill/assets/');NF=__import__('keys').NF
 z=np.load('dress.npz');seq=pickle.load(open('seq2.pkl','rb'))
 M=lambda a:np.stack([a[...,0],a[...,2],-a[...,1]],-1)
 blob=[];off=0;man={};info={}
@@ -42,7 +42,7 @@ def rim(X,Q,rest,ed,th=.0024,dp=.012):          # fold the cut edge under, so he
     q2=[]
     for a,b in be:q2+=[(b,a,n+ix[a],n+ix[b]),(n+ix[b],n+ix[a],n+m+ix[a],n+m+ix[b])]
     r=np.concatenate([rest,rest[bv],rest[bv]]);e=np.r_[ed,np.zeros(m),np.zeros(m)];return np.stack([ext(P) for P in X]),np.concatenate([Q,np.array(q2)]),r,e
-for g,K in(('jeans',28),('shirt',54)):
+for g,K in(('jeans',28),('shirt',58)):
     X=z[g].astype(float);X=np.concatenate([X[-1:],X,X[:1]]);X=(X[:-2]+2*X[1:-1]+X[2:])/4
     X,Q,r,e=rim(X,z[g+'_q'],z[g+'_rest'],z[g+'_ed']);pca(g,X,Q,K,r);put(g+'_e',np.round(np.clip(e/.06,0,1)*255).astype(np.uint8))
 W=Wd[z['body_ids']];R=z['body_rest'];bq=z['body_q'];bc=z['body'].astype(float)

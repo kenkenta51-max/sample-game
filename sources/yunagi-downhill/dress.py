@@ -86,7 +86,7 @@ J['reach']=relax(np.interp(z,[.10,.20,.42,.50,.62,.90,.96],[.020,.030,.026,.016,
 kx0=kx;J['off']=(1-2*kx)*np.interp(z,[.1,.3,.6,.98],[.008,.007,.005,.004])
 lap(f"shirt {len(Vs)} jeans {len(Vj)}")
 # the motion -----------------------------------------------------------------
-WARM=20;TAIL=16;NF=192;Ps=[];worst=0
+WARM=20;TAIL=16;NF=keys.NF;Ps=[];worst=0
 for i in range(NF):
     P=keys.at(i/24);Ps.append(solve(P));worst=max(worst,*P['_errL'],*P['_errR'])
 print('  reach error max mm',round(worst*1e3,1));seq=[Ps[0]]*WARM+Ps+Ps[:TAIL]
@@ -165,4 +165,4 @@ np.savez('dress.npz',shirt=loop(Ys),jeans=loop(Yj),shirt_sk=loop(Xs),jeans_sk=lo
 pickle.dump(Ps,open('seq2.pkl','wb'));lap('saved')
 from metric import folds
 for g in('jeans','shirt'):
-    X=loop(Ys if g=='shirt' else Yj);print(g,{f:int((folds(X[f],(S if g=='shirt' else J)['Q'])[1]<0).sum()) for f in(24,62,95,130,150)})
+    X=loop(Ys if g=='shirt' else Yj);print(g,{f:int((folds(X[f],(S if g=='shirt' else J)['Q'])[1]<0).sum()) for f in(24,95,150,216,240,262)})

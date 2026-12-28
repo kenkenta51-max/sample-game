@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SUN } from './world.js';
+import { SUN, JUNCTIONS } from './world.js';
 const f = x => x.toFixed(5), v3 = v => `vec3(${f(v.x)},${f(v.y)},${f(v.z)})`;
 export const SUN_COL = new THREE.Color(4.15, 3.55, 2.30);
 
@@ -55,9 +55,9 @@ export const seaMat = (ocean, env) => new THREE.ShaderMaterial({ uniforms: { n: 
 // post blur, so the rider's own shadow, which moves with the camera, stays crisp on a streaking road.
 export const smear = { near: { value: new THREE.Vector4() }, len: { value: .3 } };
 export function roadShader(sh, T) {
-  Object.assign(sh.uniforms, { rNear: smear.near, rLen: smear.len, tC: { value: T.cracks }, tD: { value: T.dry } });
+  Object.assign(sh.uniforms, { rNear: smear.near, rLen: smear.len, tC: { value: T.cracks }, tD: { value: T.cobble }, tDN: { value: T.cobbleN } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute vec2 su; varying vec2 vSU; varying vec3 vRW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vSU=su; vRW=(modelMatrix*vec4(position,1.)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=1.-gNear;').replace('#include <common>', `#include <common>\n varying vec2 vSU; uniform sampler2D tC,tD; uniform vec4 rNear; uniform float rLen; varying vec3 vRW; float gRough,gNear; ${NOISE}
+  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=1.-gNear;').replace('#include <common>', `#include <common>\n varying vec2 vSU; uniform sampler2D tC,tD,tDN; float gCob; uniform vec4 rNear; uniform float rLen; varying vec3 vRW; float gRough,gNear; ${NOISE}
  vec4 sm(sampler2D t,vec2 uv,vec2 sc,vec2 dir){ vec2 dx=dFdx(uv),dy=dFdy(uv); vec2 L=dir*rLen*sc; vec4 far=textureGrad(t,uv,dx,dy); if(gNear<.01) return far; vec2 X=vec2(dir.y,dir.x)*sc*max(rLen/15.,length(dx/sc)); vec4 a=.34*textureGrad(t,uv,X,L)+.33*textureGrad(t,uv+L*.5,X,L)+.33*textureGrad(t,uv-L*.5,X,L); return mix(far,a,gNear); }`)
     .replace('#include <map_fragment>', /* glsl */`
     vec2 q=vSU.yx; float s=vSU.x,u=vSU.y; gNear=rNear.w*smoothstep(5.2,3.4,distance(vRW.xz,rNear.xz));
@@ -67,33 +67,21 @@ export function roadShader(sh, T) {
     float lane=abs(abs(u)-1.85); float wear=exp(-pow((lane-.78)/.30,2.)); col*=1.+.13*wear; float oil=exp(-pow(lane/.32,2.))*(.4+.6*big); col*=1.-.30*oil;
     // tar-sealed cracks and a few patches
     float cr=sm(tC,vec2(u,s)/vec2(4.1,5.2)+vec2(.2,0.),1./vec2(4.1,5.2),vec2(0.,1.)).r; float cz=smoothstep(.40,.62,fb(vec2(s*.06+4.,u*.2))); float crack=(1.-smoothstep(.055,.13,cr))*cz; col*=1.-.72*crack;
-    float seam=smoothstep(.018,.006,abs(u-.02+.04*sin(s*.4)+.03*vn(vec2(s*2.,1.)))); col*=1.-.55*seam;
+    float seam=smoothstep(.018,.006,abs(u-1.74+.04*sin(s*.4)+.03*vn(vec2(s*2.,1.)))); col*=1.-.55*seam;
     float ps=floor(s/17.); float pr=h21(vec2(ps,3.)); vec2 pc=vec2((ps+.5)*17.,(pr-.5)*4.2),pd=abs(vec2(s,u)-pc)-vec2(1.6+2.*pr,.8); float pb=max(pd.x,pd.y)+.03*vn(vec2(s,u)*6.); float patchM=smoothstep(.02,-.02,pb)*step(.45,h21(vec2(ps,9.)))*(1.-gNear); col=mix(col,vec3(.062,.063,.066)*(ag/.24),patchM*.5);
     col*=1.-.45*smoothstep(.035,.0,abs(pb))*step(.45,h21(vec2(ps,9.)))*(1.-gNear);
-    // paint: double yellow, white edges, both scuffed down to the stone
-    float w1=.052; float ye=max(smoothstep(w1+.006,w1-.006,abs(u-.125)),smoothstep(w1+.006,w1-.006,abs(u+.125))); float wh=smoothstep(w1+.006,w1-.006,abs(abs(u)-3.42));
-    float chip=smoothstep(.30,.62,ag*1.35+.42*fb(vec2(s,u)*vec2(1.2,5.))+.10*vn(vec2(s,u)*40.)); ye*=mix(.45,1.,chip); wh*=mix(.35,.95,chip);
-    col=mix(col,vec3(.56,.33,.045)*(.75+.5*ag),ye*.92); col=mix(col,vec3(.50,.49,.46)*(.75+.5*ag),wh*.85);
-    // grit blown in from the verge
-    float dust=smoothstep(3.05,4.1,abs(u)+.55*fb(vec2(s*.8,u*2.))-.25); vec3 dc=texture2D(tD,q/1.7).rgb; col=mix(col,dc*vec3(.62,.55,.46),dust*.8);
-    gRough=mix(.74,.86,ag)-.10*oil-.06*wear+.12*patchM*0.-.16*ye-.12*wh+.25*dust-.12*crack; diffuseColor.rgb=col;`)
+    // cobbled parking strips either side, then paint: dashed centre, crossings and stop lines
+    float jd=1e3,js=0.; { float d=abs(s-75.); if(d<jd){ jd=d; js=75.; } } { float d=abs(s-240.); if(d<jd){ jd=d; js=240.; } } { float d=abs(s-395.); if(d<jd){ jd=d; js=395.; } } { float d=abs(s-660.); if(d<jd){ jd=d; js=660.; } }
+    bool side=s>2000.; float cut=side?0.:smoothstep(9.0,9.05,jd)*smoothstep(3.42,3.45,abs(u)+.02*vn(vec2(s*3.,1.))); gCob=cut; vec3 cb=sm(tD,q/1.6,vec2(1./1.6),vec2(0.,1.)).rgb*vec3(1.0,.95,.88)*(.62+.7*big); float gut=smoothstep(.06,.03,abs(abs(u)-3.52)); col=mix(col,cb,cut); col=mix(col,vec3(.22,.21,.20)*(.7+.5*ag),gut*(side?0.:step(9.0,jd)));
+    float chip=smoothstep(.30,.62,ag*1.35+.42*fb(vec2(s,u)*vec2(1.2,5.))+.10*vn(vec2(s,u)*40.)); float w1=.055; float ds=side?1.:step(10.5,jd); float dash=smoothstep(w1+.006,w1-.006,abs(u))*step(.5,fract(s/6.))*ds;
+    float zb=side?0.:smoothstep(1.45,1.43,abs(jd-4.75))*smoothstep(.02,-.02,abs(fract(u/1.0+.25)-.5)-.26+.0)*step(abs(u),5.1); float sl=side?0.:smoothstep(.17,.15,abs(jd-7.1))*step(.12,(s-js<0.)?u:-u)*step(abs(u),3.3); float wh=max(max(dash,zb),sl)*mix(.40,.95,chip);
+    col=mix(col,vec3(.56,.55,.52)*(.75+.5*ag),wh*.88); float ye=0.,dust=0.;
+    vec2 mh=vec2(mod(s+7.,31.)-15.5,u-.55); float mr=length(mh); if(!side&&mr<.36&&gNear<.5){ float rg=step(.5,fract(mh.x*9.))*step(.5,fract(mh.y*9.)); col=mix(vec3(.10,.095,.09),vec3(.05),rg); col*=mr>.33?.4:1.; }
+    gRough=mix(.74,.86,ag)-.10*oil-.06*wear-.12*wh-.12*crack-.12*gCob; diffuseColor.rgb=col;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gRough,.3,1.);')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor*=.55;')
-    .replace('#include <normal_fragment_maps>', `vec3 mapN=sm(normalMap,vSU.yx/2.6,vec2(1./2.6),vec2(0.,1.)).xyz*2.-1.; mapN.xy*=.9*(1.-.6*smoothstep(12.,60.,length(vViewPosition))); normal=normalize(tbn*mapN);`);
+    .replace('#include <normal_fragment_maps>', `vec3 mapN=sm(normalMap,vSU.yx/2.6,vec2(1./2.6),vec2(0.,1.)).xyz*2.-1.; mapN.xy*=.9*(1.-.6*smoothstep(12.,60.,length(vViewPosition))); if(gCob>.01){ vec3 cn=sm(tDN,vSU.yx/1.6,vec2(1./1.6),vec2(0.,1.)).xyz*2.-1.; mapN=mix(mapN,cn,gCob); } normal=normalize(tbn*mapN);`);
 }
-// ---- verge and hillside -------------------------------------------------------------
-export function groundShader(sh, T) {
-  Object.assign(sh.uniforms, { tN2: { value: T.dryN }, tR: { value: T.cliff } });
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute vec2 su; varying vec2 vSU; varying vec3 vW,vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vSU=su; vW=(modelMatrix*vec4(position,1.)).xyz; vWN=normal;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n varying vec2 vSU; varying vec3 vW,vWN; uniform sampler2D tN2,tR; ${NOISE}`)
-    .replace('#include <map_fragment>', /* glsl */`
-    vec3 g1=texture2D(map,vW.xz/1.9).rgb, g2=texture2D(map,vW.zx/6.7+.3).rgb; float m=fb(vW.xz*.11), m2=fb(vW.xz*.9);
-    vec3 dry=g1*mix(.55,1.15,g2.r)*mix(vec3(.62,.50,.30),vec3(.50,.47,.25),smoothstep(.35,.6,m)); vec3 dirt=g1*vec3(.42,.34,.27);
-    float st=smoothstep(.80,.52,normalize(vWN).y+.12*(m2-.45)); vec3 rock=mix(vec3(.22,.17,.135),vec3(.38,.30,.235),fb(vec2(vW.x+vW.z,vW.y*2.6)*.7))*(.6+.8*fb(vW.xy*3.));
-    float edge=smoothstep(5.3,4.1,abs(vSU.y)+.9*(m2-.5)); vec3 col=mix(dry,dirt,max(edge,.35*smoothstep(.5,.62,m2))); col=mix(col,rock,st); diffuseColor.rgb=col;`)
-    .replace('#include <normal_fragment_maps>', `{ vec3 k=texture2D(tN2,vW.xz/1.9).xyz*2.-1.; vec3 wn=normalize(vWN); wn=normalize(wn+vec3(k.x,0.,-k.y)*.7); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`);
-}
-
 // ---- full-screen passes ----------------------------------------------------------------
 const FSV = `varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 export const blurMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { c: { value: null }, d: { value: null }, inv: { value: new THREE.Matrix4() }, prev: { value: new THREE.Matrix4() }, res: { value: new THREE.Vector2() }, amt: { value: 1 } }, vertexShader: FSV,
@@ -110,5 +98,5 @@ export const finalMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite:
    // veiling glare when the lens looks near the sun
    float asp=res.x/res.y; vec2 ds=(v-sun.xy)*vec2(asp,1.); float g=sun.z; x+=g*(vec3(1.,.72,.40)*.034*exp(-length(ds)*2.8)+vec3(.9,.75,.55)*.004);
    x*=1.06*exposure*(1.-.62*r2*(1.+.6*r2)); x=fit(x);
-   float l=dot(x,vec3(.2126,.7152,.0722)); x=mix(vec3(l),x,.90); x*=mix(vec3(.93,.99,1.06),vec3(1.05,1.0,.93),smoothstep(.02,.65,l)); x=pow(max(x,0.),vec3(1./2.2)); x=mix(x,x*x*(3.-2.*x),.22);
+   float l=dot(x,vec3(.2126,.7152,.0722)); x=mix(vec3(l),x,.98); x*=mix(vec3(1.0,.985,.99),vec3(1.10,1.0,.86),smoothstep(.01,.55,l)); x=pow(max(x,0.),vec3(1./2.2)); x=mix(x,x*x*(3.-2.*x),.22);
    x+=(h(gl_FragCoord.xy+fract(t)*91.7)-.5)*.030*(1.-.6*l); gl_FragColor=vec4(x*(1.-fade),1.); }` });

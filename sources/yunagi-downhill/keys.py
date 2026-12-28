@@ -25,7 +25,20 @@ def tuck(yaw=np.radians(88)):
      footR=dict(pos=A(.27,-.03,zt+.075),pole=A(.75,.65,.6),dir=t*.75+d*.65,up=(0,0,1)),
      footL=dict(pos=A(-.27,-.05,zt+.085),pole=A(.05,.85,.35),dir=t*.95+d*.3+np.array([0,0,-.15]),up=t*.15+np.array([0,0,1.]),toe=.15))
 
-FPS=24;NF=192
+def carve():
+    # left turn: hips over the toes, chest folded to the inside, left glove brushing the road
+    d=bd(0.);t=np.array([-d[1],d[0],0]);zt=.125
+    A=lambda a,b,z:d*a+t*b+np.array([0,0,z])
+    return dict(yaw=0.,
+     pelvis=A(-.10,.13,.445),pelvis_rot=(d*.50+t*.72+np.array([0,0,-.55]),d*.45+t*.50+np.array([0,0,.62])),
+     chest_rot=(d*.62+t*.50+np.array([0,0,-.72]),d*.42+t*.86+np.array([0,0,.25])),
+     head_rot=(d*1.+t*.34+np.array([0,0,-.06]),d*.08+t*.12+np.array([0,0,1.])),
+     handL=dict(pos=A(.03,.795,.036),pole=A(-.45,.55,.75),fingers=d*.55+t*.60+np.array([0,0,-.12]),palm=(0,.1,-1),curl=.14),
+     handR=dict(pos=A(.30,-.05,.92),pole=A(.0,-.55,.60),fingers=d*.55-t*.55+np.array([0,0,.35]),palm=(-.2,.3,-.8),curl=.30),
+     footR=dict(pos=A(.27,-.03,zt+.075),pole=A(.80,.62,.55),dir=t*.80+d*.60,up=(0,0,1)),
+     footL=dict(pos=A(-.27,-.05,zt+.100),pole=A(.02,.95,.25),dir=t*.95+d*.3+np.array([0,0,-.28]),up=t*.28+np.array([0,0,1.]),toe=.28))
+FPS=24;NF=288          # 0-8 s: crouch and right-hand slide.  8-12 s: left-hand carve
+def carveamt(t):return ease((t-8.1)/.9)*(1-ease((t-10.9)/.95))
 def ease(x):x=np.clip(x,0,1);return x*x*x*(x*(x*6-15)+10)
 def amt(t):          # 0 crouch, 1 slide
     return ease((t-1.9)/1.0)*(1-ease((t-5.9)/1.1))
@@ -38,6 +51,7 @@ def bump(t,a,b,c):   # 0 at a, 1 at b, 0 at c
 def rz(v,a):
     ca,sa=c(a),s(a);v=np.asarray(v,float);return np.array([v[0]*ca-v[1]*sa,v[0]*sa+v[1]*ca,v[2]])
 def at(t):
+    if t>=8.:return at_left(t)
     T0=tuck(0.);S=slide(0.)
     for q in(T0,S):
         for f in('footL','footR'):q[f].setdefault('toe',0.)
@@ -69,3 +83,18 @@ def at(t):
     P['handR']['pos']=P['handR']['pos']+(1-sr)*np.array([b(3,1,.03),b(2,2,.025),b(5,0,.035)])+sr*np.array([b(13,1,.005)-.02*np.sin(np.pi*d),b(17,2,.005)-.01*d,.0])
     P['handL']['soft']=.10
     return P
+
+def at_left(t):
+    T0=tuck(0.);S=carve()
+    for q in(T0,S):
+        for f in('footL','footR'):q[f].setdefault('toe',0.)
+        for f in('handL','handR'):q[f].setdefault('shrug',.35)
+    u=t-8.;w=2*np.pi*u/4;b=lambda k,p,a:a*np.sin(k*w+p);k_=carveamt(t);P=lerp(T0,S,k_);q=1-k_
+    for k,x in(('pelvis',carveamt(t+.08)),('chest_rot',carveamt(t+.06)),('head_rot',carveamt(t+.22)),('handR',carveamt(t-.12)),('handL',carveamt(t-.02))):P[k]=lerp(T0[k],S[k],x)
+    wind=bump(t,8.0,8.35,8.8);out=bump(t,10.95,11.5,11.98);hold=ease((t-8.9)/.4)*(1-ease((t-10.7)/.4));d=np.clip((t-9.)/2,0,1)
+    P['pelvis']=P['pelvis']+np.array([0,-.02*wind,.035*wind+.035*out])+q*np.array([b(3,.6,.018),b(2,1.,.014),b(5,.2,.012)])+hold*np.array([.012*np.sin(2*np.pi*d),.012*np.sin(np.pi*d),b(5,0,.006)+b(15,0,.0025)])
+    tw=.20*wind-.08*out+q*b(3,.2,.07)+hold*b(3,0,.03);P['chest_rot']=tuple(rz(v,tw) for v in P['chest_rot'])
+    P['chest_rot']=(P['chest_rot'][0]+np.array([b(5,1,.02),b(6,0,.02),b(7,0,.015)]),P['chest_rot'][1]);P['head_rot']=tuple(rz(v,q*b(2,.4,.09)+hold*.06*np.sin(np.pi*d)) for v in P['head_rot'])
+    P['handL']['pos']=P['handL']['pos']+np.array([.02,.06,.10])*np.sin(np.pi*k_)+q*np.array([b(3,0,.03),b(2,1.2,.03),b(4,2,.045)])+k_*np.array([b(7,1,.006)-.03*np.sin(np.pi*d),b(9,2,.006),0])
+    P['handR']['pos']=P['handR']['pos']+np.array([.0,-.10,.06])*np.sin(np.pi*k_)+q*np.array([b(3,1,.03),b(2,2,.025),b(5,0,.035)])+k_*np.array([b(3,0,.03),b(2,1,.03),b(4,0,.03)])
+    P['handR']['soft']=.10;return P

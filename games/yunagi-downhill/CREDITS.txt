@@ -1,15 +1,17 @@
-夕凪ダウンヒル（1場面の試作）使用素材
+夕凪ダウンヒル使用素材
 
 Poly Haven (https://polyhaven.com) - CC0 1.0
   table_mountain_1_puresky   空と環境光
-  namaqualand_cliff_02       崖
   asphalt_04, asphalt_02     路面、ひび
-  withered_grass             路肩と斜面
+  cobblestone_square         石畳
+  concrete_pavement          歩道
+  red_brick_03, white_sandstone_bricks_03, painted_plaster_wall  建物の壁
+  roof_slates_02             屋根
   denim_fabric_04, cotton_jersey  ジーンズ、Tシャツの織り目
 
 MakeHuman Community (https://github.com/makehumancommunity/makehuman) - CC0 1.0 (assets)
-  base mesh, rig, weights, body targets  人物の体と骨格
+  base mesh, rig, weights, body targets  滑る人と通行人の体、骨格
 
 three.js r185 - MIT (vendor/three/LICENSE)
 
-服、ヘルメット、靴、グローブ、ボード、海、草、遠景、背中のプリントは、この作品のために作成。
+街並み、車、街路樹、店の看板（架空の店）、服、ヘルメット、靴、グローブ、ボード、海、遠景、背中のプリント、効果音は、この作品のために作成。

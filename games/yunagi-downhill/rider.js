@@ -7,7 +7,7 @@ export async function loadBin(url) {
   return { info: m.info, has: k => k in m, get: k => { const [o, n, t] = m[k]; return new TY[t](b, o, n); }, pos: k => { const [o, n, , lo, sc] = m[k], a = new Uint16Array(b, o, n), f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = lo[i % 3] + a[i] / 65535 * sc[i % 3]; return f; } };
 }
 export function buildRider(D, T, setup) {
-  const root = new THREE.Group(), soft = [], rigid = [], NF = 192;
+  const root = new THREE.Group(), soft = [], rigid = [], NF = D.get('puckR_T').length / 7;
   const mk = (m, ext) => { setup(m, sh => { ext && ext(sh); keepSharp(sh); }); return m; };
   const REST = (sh, body) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute vec3 rest; attribute float hem; varying vec3 vR,vRN; varying float vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vR=rest; vRN=normal; vE=hem*.06;');
@@ -65,11 +65,14 @@ export function buildRider(D, T, setup) {
   const part = (n, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(D.pos(n + '_P'), 3)); g.setAttribute('normal', new THREE.BufferAttribute(D.get(n + '_N'), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(D.get(n + '_Cc'), 3, true)); g.setIndex(new THREE.BufferAttribute(D.get(n + '_I'), 1)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
   for (const n of ['helmet', 'face', 'shoeL', 'shoeR', 'puckL', 'puckR']) { const m = part(n, n === 'helmet' ? shell : n === 'face' ? lens : kit); root.add(m); rigid.push([m, D.get(n + '_T')]); }
   root.add(part('board', kit)); const wheels = []; for (const x of [-.34, .34]) for (const z of [-.115, .115]) { const w = part('wheel', kit); w.position.set(x, .036, z); root.add(w); wheels.push(w); }
-  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-  return { root, wheels, pose(t, roll) {
-    const f = ((t * 24) % NF + NF) % NF, i = Math.floor(f), j = (i + 1) % NF, a = f - i;
-    for (const [m, C, K] of soft) for (let k = 0; k < K; k++) m.morphTargetInfluences[k] = C[i * K + k] * (1 - a) + C[j * K + k] * a;
-    for (const [m, M] of rigid) { m.position.set(...[0, 1, 2].map(k => M[i * 7 + k] * (1 - a) + M[j * 7 + k] * a)); qa.fromArray(M, i * 7 + 3); qb.fromArray(M, j * 7 + 3); m.quaternion.copy(qa.slerp(qb, a)); }
-    for (const w of wheels) w.rotation.z = -roll;
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), q0 = new THREE.Quaternion();
+  // seconds → frame pair. The crouch-and-slide part loops over 0-8 s, the left carve sits after it.
+  const pair = t => { if (t < 0) t += 8; const f = Math.min(NF - 1.001, t * 24), i = Math.floor(f), j = i === 191 ? 0 : i + 1; return [i, Math.min(j, NF - 1), f - i]; };
+  const at = (M, [i, j, a], p, q) => { p.set(...[0, 1, 2].map(k => M[i * 7 + k] * (1 - a) + M[j * 7 + k] * a)); qa.fromArray(M, i * 7 + 3); qb.fromArray(M, j * 7 + 3); q.copy(qa.slerp(qb, a)); };
+  return { root, wheels, pose(tA, tB, x, roll) {       // mix two moments of the recorded motion
+    const A = pair(tA), B = pair(tB), w = [(1 - x) * (1 - A[2]), (1 - x) * A[2], x * (1 - B[2]), x * B[2]], f = [A[0], A[1], B[0], B[1]];
+    for (const [m, C, K] of soft) for (let k = 0; k < K; k++) m.morphTargetInfluences[k] = C[f[0] * K + k] * w[0] + C[f[1] * K + k] * w[1] + C[f[2] * K + k] * w[2] + C[f[3] * K + k] * w[3];
+    for (const [m, M] of rigid) { at(M, A, p0, q0); at(M, B, p1, m.quaternion); m.position.lerpVectors(p0, p1, x); m.quaternion.copy(q0.slerp(m.quaternion, x)); }
+    for (const h of wheels) h.rotation.z = -roll;
   } };
 }
