@@ -119,14 +119,14 @@ function build(T, envBuf, PP, RD, sky) {
     rtS?.dispose(); rtS?.depthTexture.dispose(); rtB?.dispose(); bloom?.dispose(); rtS = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: HI ? 4 : 2 }); rtS.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); rtB = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .10, .7, 1.6);
     S.blurMat.uniforms.res.value.set(w, h); S.finalMat.uniforms.res.value.set(w, h); }
   const sp = new THREE.Vector3();
-  let tick = 0;       // the nearest shadow map is redrawn every frame, the others take turns
+  let tick = 0;       // near shadow maps are redrawn every frame, the far ones take turns
   const pq = new THREE.Quaternion(), hist = { p: new THREE.Vector3(), q: new THREE.Quaternion(), dt: 0 };
   // R: the ride, dt: time since the last picture (0 = a cut)
   function draw(R, real, dt, live = true) {
     wind.value = real; sea.material.uniforms.t.value = real; poseRider(R); if (dt > 0) trail(R, dt); poseTown(R); const fast = placeCamera(camera, R); warp += (fast - warp) * Math.min(1, dt * 3 || 1); const nf = fov0 * (1 + .10 * warp); if (Math.abs(nf - camera.fov) > .02) { camera.fov = nf; camera.updateProjectionMatrix(); if (Math.abs(nf - csmFov) > 1) { csmFov = nf; csm.updateFrustums(); } }
     // where the camera was when the shutter opened
     if (dt > 0) { const f = Math.min(1, SHUTTER / dt), g = SHUTTER / dt; prevCam.position.copy(camera.position).lerp(hist.p, 0).addScaledVector(v.copy(hist.p).sub(camera.position), g); pq.copy(camera.quaternion).slerp(hist.q, f); prevCam.quaternion.copy(pq); prevCam.updateMatrixWorld(); if (prevCam.position.distanceTo(camera.position) > 3) prevCam.position.copy(camera.position); } else { prevCam.position.copy(camera.position); prevCam.quaternion.copy(camera.quaternion); } prevCam.updateMatrixWorld(); hist.p.copy(camera.position); hist.q.copy(camera.quaternion);
-    sea.position.set(camera.position.x, 0, camera.position.z); csm.update(); tick++; csm.lights.forEach((l, i) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = dt === 0 || i === 0 || (i === 1 ? tick % 2 === 0 : tick % 4 === i * 2 - 3); }); const ck = R.s / 70; for (const m of town.meshes) m.visible = m.userData.chunk > ck - 2.2 && m.userData.chunk < ck + 6.5;
+    sea.position.set(camera.position.x, 0, camera.position.z); csm.update(); tick++; csm.lights.forEach((l, i) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = dt === 0 || i < (HI ? 2 : 1) || (i + tick) % 2 === 0 || Q.has('hold'); }); const ck = R.s / 70; for (const m of town.meshes) m.visible = m.userData.chunk > ck - 2.2 && m.userData.chunk < ck + 6.5;
     renderer.setRenderTarget(rtS); renderer.clear(); renderer.render(scene, camera);
     prevCam.projectionMatrix.copy(camera.projectionMatrix); const B = S.blurMat.uniforms; VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); B.inv.value.copy(VP).invert(); B.prev.value.multiplyMatrices(prevCam.projectionMatrix, prevCam.matrixWorldInverse); B.c.value = rtS.texture; B.d.value = rtS.depthTexture; B.amt.value = blurOn ? 1 : 0;
     renderer.setRenderTarget(rtB); fsq.material = S.blurMat; fsq.render(renderer); bloom.render(renderer, null, rtB);
