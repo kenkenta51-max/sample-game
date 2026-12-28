@@ -131,7 +131,7 @@ function build(T, envBuf, CL, RD, sky) {
     sp.copy(camera.position).addScaledVector(W.SUN, 1000).project(camera); F.sun.value.set(sp.x * .5 + .5, sp.y * .5 + .5, sp.z < 1 ? W.smooth(1.7, .8, Math.max(Math.abs(sp.x), Math.abs(sp.y))) : 0);
     renderer.setRenderTarget(null); fsq.material = S.finalMat; fsq.render(renderer);
   }
-  addEventListener('resize', resize); resize(); return { draw, resize, setBlur: v => blurOn = v, slower() { if (scale > .5) { scale *= .82; resize(); return true; } }, info: renderer.info };
+  addEventListener('resize', resize); resize(); return { draw, resize, scene, camera, rider, setBlur: v => blurOn = v, slower() { if (scale > .5) { scale *= .82; resize(); return true; } }, info: renderer.info };
 }
 
 // ---- playback and controls ------------------------------------------------------

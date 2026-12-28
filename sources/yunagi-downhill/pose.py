@@ -16,8 +16,11 @@ def logm(R):
     return np.array([R[2,1]-R[1,2],R[0,2]-R[2,0],R[1,0]-R[0,1]])/(2*np.sin(t))*t
 def slerp(A,Bm,t):
     w=logm(A.T@Bm);a=np.linalg.norm(w);return A if a<1e-8 else A@axang(w,a*t)
-def two(root,target,l1,l2,pole):
+def two(root,target,l1,l2,pole,soft=0):
     d=target-root;L=np.linalg.norm(d);L2=min(L,(l1+l2)*.995);d=d/L
+    if soft:                      # ease into full stretch so the elbow never locks
+        a_=(l1+l2)*(1-soft);m_=(l1+l2)*.985
+        if L>a_:L2=a_+(m_-a_)*(1-np.exp(-(L-a_)/(m_-a_)))
     a=(l1*l1-l2*l2+L2*L2)/(2*L2);h=np.sqrt(max(l1*l1-a*a,0))
     p=np.asarray(pole,float)-root;p=n(p-d*np.dot(p,d));return root+d*a+p*h,root+d*L2
 def limbR(a0,b0,h0,a1,b1,h1):   # rest dir+hinge -> posed dir+hinge
@@ -59,7 +62,7 @@ def solve(P):
         k='shoulder01.'+s;R[k]=R[c];place(k)
         sh=pos[k]+R[k]@(H('upperarm01.'+s)-H(k))
         l1=np.linalg.norm(H('lowerarm01.'+s)-H('upperarm01.'+s));l2=np.linalg.norm(H('wrist.'+s)-H('lowerarm01.'+s))
-        el,wr=two(sh,w,l1,l2,a['pole'])
+        el,wr=two(sh,w,l1,l2,a['pole'],a.get('soft',0))
         h0=np.cross(H('lowerarm01.'+s)-H('upperarm01.'+s),H('wrist.'+s)-H('lowerarm01.'+s));h1=np.cross(el-sh,wr-el)
         if np.linalg.norm(h1)<1e-5:h1=R[k]@h0
         Ru=limbR(H('upperarm01.'+s),H('lowerarm01.'+s),h0,sh,el,h1);Rl=limbR(H('lowerarm01.'+s),H('wrist.'+s),h0,el,wr,h1)

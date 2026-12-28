@@ -1,5 +1,24 @@
 import numpy as np
-src=open('build.py').read();a=src.index('def subdiv');b=src.index("tq=[f for");exec(src[a:b])
+def subdiv(V,Wm,Q):
+    e={};V=list(V);Wl=list(Wm);Q2=[]
+    def mid(a,b):
+        k=(min(a,b),max(a,b))
+        if k not in e:e[k]=len(V);V.append((V[a]+V[b])/2);Wl.append((Wl[a]+Wl[b])/2)
+        return e[k]
+    for q in Q:
+        m=[mid(q[i],q[(i+1)%4]) for i in range(4)];c=len(V);V.append(sum(V[i] for i in q)/4);Wl.append(sum(Wl[i] for i in q)/4)
+        for i in range(4):Q2.append([q[i],m[i],c,m[i-1]])
+    return np.array(V),np.array(Wl),Q2
+def normals(V,Q):
+    Q=np.array(Q);nn=np.cross(V[Q[:,2]]-V[Q[:,0]],V[Q[:,3]]-V[Q[:,1]]);N=np.zeros_like(V)
+    for i in range(4):np.add.at(N,Q[:,i],nn)
+    return N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
+def smooth(V,Q,it,l=.5,fixb=False):
+    Q=np.array(Q);E=np.concatenate([Q[:,[i,(i+1)%4]] for i in range(4)]);E=np.unique(np.sort(E,1),axis=0)
+    c=np.zeros(len(V));np.add.at(c,E[:,0],1);np.add.at(c,E[:,1],1)
+    for _ in range(it):
+        S=np.zeros_like(V);np.add.at(S,E[:,0],V[E[:,1]]);np.add.at(S,E[:,1],V[E[:,0]]);V=V+l*(S/c[:,None]-V)
+    return V
 def smooth_in(V,Q,it):      # smooth but keep open edges on their own curve
     from collections import Counter
     Q=np.array(Q);E=np.sort(np.concatenate([Q[:,[i,(i+1)%4]] for i in range(4)]),1);E,c=np.unique(E,axis=0,return_counts=True)

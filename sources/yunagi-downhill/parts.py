@@ -45,29 +45,32 @@ def helm(u,v):
     elif u<.93:ph=pm;r=1-(u-.86)/.07*.10
     else:ph=pm*(1-(u-.93)/.07*.25);r=.88
     d=np.array([np.sin(ph)*x,np.sin(ph)*y,np.cos(ph)]);p=hc+rad*d*r*(1+.03*np.sin(ph)**4)
-    col=WH
+    col=(0,0,0)
     if u<.86:
-        q=(p-hc)/rad
-        if abs(q[0])<.17:col=(.045,.06,.075)
-        if .17<=abs(q[0])<.21:col=AC
+        q=(p-hc)/rad;dent=0
         for sx in(-.42,0.,.42):            # vents
             for sy in(-.45,.12,.62):
                 e=((q[0]-sx)/.085)**2+((q[1]-sy)/.20)**2
-                if e<1 and q[2]>.25:p=p-rad*d*.075*min(1,(1-e)*4);col=DK if e<.8 else col
-        rim=(pm-ph)*rad.mean()
-        if rim<.007:col=DK
-        elif rim<.012:col=AC
-    else:col=DK
+                if q[2]>.25:dent=max(dent,np.clip(1.12-e,0,1)**1.0)
+        p=p-rad*d*.085*(dent*dent*(3-2*dent))
+        col=(0,1-np.clip((pm-ph)*rad.mean()/.05,0,1),0)          # g: closeness to the rim
+    else:col=(1,1,0)
     return p,col
-helmet=orient(*grid(110,160,helm),hc)
+helmet=orient(*grid(120,200,helm),hc)
 def strap(s):
-    a=np.array([s*(rx+.004),-.02+hc[1]+.02,1.60]);b=np.array([s*.03,hc[1]-.062,1.492])
+    a=np.array([s*(rx-.002),hc[1],1.578]);b=np.array([s*.03,hc[1]-.062,1.492])
     f=lambda u,v:(a*(1-u)+b*u+np.array([s*.012*np.sin(np.pi*u),0,0])+np.array([s*.0018*np.sin(2*np.pi*v),.008*np.cos(2*np.pi*v),0]),DK);return orient(*grid(12,8,f),(a+b)/2)
-def glasses(u,v):
-    az=(u-.5)*np.radians(205);r=np.array([rx-.012+.012,ry+.006]);k=.5+.5*np.cos(az);h=.020*(.35+.65*np.clip(k*1.5,0,1))
-    z0=1.603-.004*(1-k);p=np.array([np.sin(az)*r[0],hc[1]-np.cos(az)*r[1],z0+h*np.cos(2*np.pi*v)]);o=.0025*np.sin(2*np.pi*v);p[:2]+=o*np.array([np.sin(az),-np.cos(az)])
-    return p,(.02,.022,.025) if abs(np.cos(2*np.pi*v))<.86 else AC
-head=join([helmet,strap(1),strap(-1),orient(*grid(48,16,glasses),np.array([0,hc[1],1.6]))])
+def glasses(side):
+    def fn(u,v):            # one lens: u across, v over the thickness loop
+        az=side*np.radians(6+u*70);k=np.cos(az);h=np.interp(u,[0,.06,.18,.5,.8,1],[.010,.0165,.0205,.0215,.0165,.006]);q_=2*np.pi*v
+        r=np.array([.0905,.158-.047]);cy=-.047;zc=1.5835+.003*u-.006*max(0,.16-u)/.16
+        zz=zc+h*np.sign(np.cos(q_))*abs(np.cos(q_))**.75;o=.0016*np.sin(q_);fl=.010*(1-((zz-zc)/.022)**2)*0
+        p=np.array([np.sin(az)*(r[0]+o),cy-np.cos(az)*(r[1]+o+.004*np.cos(az)**3),zz]);return p,(.012,.014,.018)
+    return orient(*grid(40,24,fn),np.array([0,-.05,1.58]))
+def temple(s):
+    f=lambda u,v:(np.array([s*(.0885+.001*np.sin(3*u)),-.075+u*.095,1.590-.010*u*u])+np.array([s*.0016*np.sin(2*np.pi*v),0,(.0048-.0015*u)*np.cos(2*np.pi*v)]),(.03,.03,.034));return orient(*grid(12,10,f),np.array([s*.088,-.03,1.588]))
+bridge=box((0,-.1625,1.588),(.030,.006,.006),col=(.03,.03,.034),r=.7)
+head=helmet;face=join([strap(1),strap(-1),glasses(1),glasses(-1),temple(1),temple(-1),bridge])
 def shoe(s):
     a=H('foot.'+s);t=H('toe2-1.'+s);f=t-a;f[2]=0;f=n(f);r=np.cross(f,[0,0,1.]);  # r: outer/inner side
     fv=V0[[i for i in body if V0[i][2]<.06 and (V0[i][0]>0)==(s=='L')]];al=(fv-a)@f;heel=al.min()-.012;L=al.max()-al.min()+.024;mid=((fv-a)@r);mc=(mid.max()+mid.min())/2
@@ -84,10 +87,7 @@ def shoe(s):
         h*=np.clip(np.sin(min(u2/.03,1)*np.pi/2),.0,1)**.5*np.clip(1-((u2-.86)/.14)**2 if u2>.86 else 1,0,1)**.5+1e-3
         nar=1-.30*(np.sin(q)**2)*(h/.105)
         x=w*np.sign(np.cos(q))*abs(np.cos(q))**.75*nar;z=zb+.020+h*np.sin(q)**.8
-        c=(.028,.034,.045)
-        if .22<u2<.62 and abs(z-zb-.052-.05*(.6-u2))<.006:c=(.72,.70,.65)       # side stripe
-        if u2>.84 and z-zb<.045:c=(.05,.055,.065)
-        if u2<.10 and z-zb>.075:c=AC
+        c=(u2,(z-zb)/.15,1.)
         return P0(u2,x,z),c
     L_=[orient(*grid(40,28,sole),P0(.5,0,zb+.013)),orient(*grid(110,72,upper,False),P0(.5,0,zb))]
     for i in range(5):
@@ -119,6 +119,6 @@ def wheel(u,v):    # axis along y, centred on the origin
     if r>.022 and r<.030 and int(v*24)%6<2:c=(.93,.80,.6)
     return np.array([r*np.cos(q),y,r*np.sin(q)]),c
 wh=orient(*grid(10,48,wheel),np.zeros(3))
-R=dict(helmet=head,shoeL=shoe('L'),shoeR=shoe('R'),puckL=puck('L'),puckR=puck('R'),board=board,wheel=wh)
+R=dict(helmet=head,face=face,shoeL=shoe('L'),shoeR=shoe('R'),puckL=puck('L'),puckR=puck('R'),board=board,wheel=wh)
 np.savez('parts.npz',**{f'{k}_{a}':x for k,(p,c,i) in R.items() for a,x in(('P',p),('C',c),('I',i),('N',nrm(p,i)))})
 print({k:len(v[0]) for k,v in R.items()})
