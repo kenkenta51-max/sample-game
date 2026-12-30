@@ -42,6 +42,10 @@ Blender 5（`pip install bpy`）、numpy、scipy、Pillow が必要です。素�
 | 7 | `probes.py … 40 0 32` | 映り込み用に、25mおきの全天球画像を32枚 |
 | 8 | `pack.py` | ゲームが読む形に圧縮（`geo,light,tex,probe`） |
 | 9 | `view.py` | 完成静止画と `.blend` の書き出し |
+| 10 | `stages.py` | 同じ構図で、形だけ→材質と光→木と車→水と店内の4段階を描く |
+
+出来上がりは `renders/` にあります（`junction_4k.jpg` は3840×2160、40標本。`stills.jpg` は48標本、`stages.jpg` は24標本、いずれもノイズ除去あり）。
+`.blend` は約110MBでGitHubの上限を超えるため、入れていません。`view.py` で作り直せます。
 
 ### 仕組み
 
