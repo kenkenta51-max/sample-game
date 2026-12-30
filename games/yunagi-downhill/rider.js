@@ -1,13 +1,10 @@
 // The rider: body, cloth and gloves play back a compressed cloth simulation, kit is attached to the skeleton.
 import * as THREE from 'three';
 import { translucent, keepSharp, NOISE } from './shaders.js';
-const TY = { uint16: Uint16Array, int16: Int16Array, int8: Int8Array, uint8: Uint8Array, uint32: Uint32Array, float32: Float32Array };
-export async function loadBin(url) {
-  const [m, b] = await Promise.all([fetch(url + '.json').then(r => r.json()), fetch(url + '.bin').then(r => r.arrayBuffer())]);
-  return { info: m.info, has: k => k in m, get: k => { const [o, n, t] = m[k]; return new TY[t](b, o, n); }, pos: k => { const [o, n, , lo, sc] = m[k], a = new Uint16Array(b, o, n), f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = lo[i % 3] + a[i] / 65535 * sc[i % 3]; return f; } };
-}
 export function buildRider(D, T, setup) {
   const root = new THREE.Group(), soft = [], rigid = [], NF = D.get('puckR_T').length / 7;
+  // shadows are drawn from a much thinner triangle list kept behind the real one
+  const proxy = (m, S) => { const g = m.geometry, I = g.index.array, a = new Uint16Array(I.length + S.length); a.set(I); a.set(S, I.length); g.setIndex(new THREE.BufferAttribute(a, 1)); g.setDrawRange(0, I.length); m.castShadow = true; m.onBeforeShadow = () => g.setDrawRange(I.length, S.length); m.onAfterShadow = () => g.setDrawRange(0, I.length); };
   const mk = (m, ext) => { setup(m, sh => { ext && ext(sh); keepSharp(sh); }); return m; };
   const REST = (sh, body) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute vec3 rest; attribute float hem; varying vec3 vR,vRN; varying float vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vR=rest; vRN=normal; vE=hem*.06;');
@@ -49,20 +46,20 @@ export function buildRider(D, T, setup) {
       if(kc.b>.97){ float u=kc.r,h=kc.g*.15; vec3 c=vec3(.026,.032,.042)*(.85+.3*fb(vL.xz*300.)); float y=h-.052-.05*(.6-u); vec3 cr=vec3(.62,.60,.55);
         float s1=max(abs(y)-.0062,max(.24-u,u-.62)*.27); c=mix(c,cr,aa(s1)); float toe=(u-.80-.10*(.05-h))*.27; c=mix(c,c*.45,aa(abs(toe)-.0008)); c=mix(c,cr*.45,aa(abs(toe-.004)-.0005)*step(.45,fract(h*220.)));
         float heel=max((u-.10)*.27,.070-h); c=mix(c,vec3(.70,.15,.045),aa(heel)); c=mix(c,c*.4,aa(abs(heel)-.0008)); float eye=(u-.36-.8*max(.0,.085-h))*.27; c=mix(c,c*.6,aa(abs(eye)-.0007)*step(u,.66)); c=mix(vec3(.012),c,smoothstep(.0,.012,h-.012)); kc=c; }
-      diffuseColor.rgb*=kc;`); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float kl=dot(diffuseColor.rgb,vec3(.333)); float roughnessFactor=mix(.96,.40,smoothstep(.03,.30,kl));').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor*=mix(.35,1.,smoothstep(.03,.30,kl));'); }), shell = mk(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .34, clearcoat: .7, clearcoatRoughness: .18 }), sh => KP(sh, /* glsl */`vec3 q=(vL-vec3(0.0,0.0666,-0.0018))/vec3(0.0991,0.1071,0.121); vec3 c=vec3(.78,.77,.73); float ax=abs(q.x); c=mix(c,vec3(.70,.15,.045),aa(ax-.205)); c=mix(c,vec3(.040,.055,.070),aa(ax-.170));
+      diffuseColor.rgb*=kc;`); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float kl=dot(diffuseColor.rgb,vec3(.333)); float roughnessFactor=mix(.96,.40,smoothstep(.03,.30,kl));').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor*=mix(.35,1.,smoothstep(.03,.30,kl));'); }), shell = mk(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .34, clearcoat: .7, clearcoatRoughness: .18, userData: { shiny: 1 } }), sh => KP(sh, /* glsl */`vec3 q=(vL-vec3(0.0,0.0666,-0.0018))/vec3(0.0991,0.1071,0.121); vec3 c=vec3(.78,.77,.73); float ax=abs(q.x); c=mix(c,vec3(.70,.15,.045),aa(ax-.205)); c=mix(c,vec3(.040,.055,.070),aa(ax-.170));
       float rm=(1.-vColor.g)*.05; c=mix(c,vec3(.70,.15,.045),aa(rm-.0115)); c=mix(c,vec3(.02,.022,.025),aa(rm-.0068));
       if(q.y>.25) for(int i=0;i<3;i++) for(int j=0;j<3;j++){ vec2 v=(vec2(q.x,-q.z)-vec2(-.42+.42*float(i),j==0?-.45:j==1?.12:.62))/vec2(.085,.20); float e=length(v)-.93; c=mix(c,vec3(.012,.013,.015),aa(e*.10)); }
       if(vColor.r>.5) c=vec3(.02,.022,.025); diffuseColor.rgb*=c;`));
-  const lens = mk(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .12, clearcoat: 1, clearcoatRoughness: .04 }), null);
+  const lens = mk(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .12, clearcoat: 1, clearcoatRoughness: .04, userData: { shiny: 1 } }), null);
 
   for (const [n, mat] of [['shirt', shirt], ['jeans', jeans], ['skin', skin], ['glove', glove]]) {
     const { K, nv, bs, ns } = D.info[n], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(D.pos(n + '_mu'), 3)); g.setAttribute('rest', new THREE.BufferAttribute(D.pos(n + '_rest'), 3)); g.setIndex(new THREE.BufferAttribute(D.get(n + '_I'), 1)); g.setAttribute('hem', new THREE.BufferAttribute(D.has(n + '_e') ? D.get(n + '_e') : new Uint8Array(nv).fill(255), 1, true));
     const B = D.get(n + '_B'), NB = D.get(n + '_NB'), L = nv * 3, n0 = new Float32Array(L); for (let i = 0; i < L; i++) n0[i] = NB[i] / 127 * ns[0]; g.setAttribute('normal', new THREE.BufferAttribute(n0, 3));
     g.morphTargetsRelative = true; g.morphAttributes.position = []; g.morphAttributes.normal = [];
     for (let k = 0; k < K; k++) { const p = new Float32Array(L), q = new Float32Array(L), a = bs[k] / 32767, b = ns[k + 1] / 127; for (let i = 0; i < L; i++) { p[i] = B[k * L + i] * a; q[i] = NB[(k + 1) * L + i] * b; } g.morphAttributes.position.push(new THREE.BufferAttribute(p, 3)); g.morphAttributes.normal.push(new THREE.BufferAttribute(q, 3)); }
-    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; root.add(m); soft.push([m, D.get(n + '_C'), K]);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; root.add(m); proxy(m, D.get(n + '_S')); soft.push([m, D.get(n + '_C'), K]);
   }
-  const part = (n, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(D.pos(n + '_P'), 3)); g.setAttribute('normal', new THREE.BufferAttribute(D.get(n + '_N'), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(D.get(n + '_Cc'), 3, true)); g.setIndex(new THREE.BufferAttribute(D.get(n + '_I'), 1)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
+  const part = (n, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(D.pos(n + '_P'), 3)); g.setAttribute('normal', new THREE.BufferAttribute(D.get(n + '_N'), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(D.get(n + '_Cc'), 3, true)); g.setIndex(new THREE.BufferAttribute(D.get(n + '_I'), 1)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; if (D.has(n + '_S')) proxy(m, D.get(n + '_S')); else m.castShadow = true; return m; };
   for (const n of ['helmet', 'face', 'shoeL', 'shoeR', 'puckL', 'puckR']) { const m = part(n, n === 'helmet' ? shell : n === 'face' ? lens : kit); root.add(m); rigid.push([m, D.get(n + '_T')]); }
   root.add(part('board', kit)); const wheels = []; for (const x of [-.34, .34]) for (const z of [-.115, .115]) { const w = part('wheel', kit); w.position.set(x, .036, z); root.add(w); wheels.push(w); }
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), q0 = new THREE.Quaternion();

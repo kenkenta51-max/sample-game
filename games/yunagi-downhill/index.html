@@ -14,7 +14,7 @@
 #h-score{right:max(22px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));text-align:right;font-size:30px;font-weight:700}#combo{color:#ffb86b;margin-right:10px;font-size:24px}#h-score small{font-size:15px;font-weight:400;margin-left:4px}
 #map{right:max(14px,env(safe-area-inset-right));top:max(62px,calc(env(safe-area-inset-top) + 58px));width:96px;height:152px}
 #pop{left:50%;bottom:4%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}#pop div{font-size:22px;font-weight:700;transition:opacity .25s;animation:in .16s ease-out}#pop div+div{font-size:16px;opacity:.75}#pop .bad{color:#ff9d86}#pop .out{opacity:0}@keyframes in{from{transform:translateY(8px);opacity:0}}
-#top{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;z-index:3}#pz{display:none}[data-mode=ride] #pz{display:block}
+#top{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;z-index:3}#pz{display:none}[data-mode=ride] #pz{display:block}[data-mode=ride] #look,[data-mode=load] #top{display:none}
 button{font:inherit;font-size:14px;color:inherit;background:#10161bb8;border:1px solid #ffffff2e;border-radius:6px;min-height:42px;padding:0 16px;cursor:pointer;touch-action:manipulation}button:hover{background:#1c252ce0}button:focus-visible{outline:2px solid #f0a35a;outline-offset:2px}
 .pri{background:#f3efe6;color:#12181c;font-weight:700;font-size:16px;min-height:50px;padding:0 30px}.pri:hover{background:#fff}
 .sc{position:fixed;inset:0;display:none;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:16px;padding:max(28px,env(safe-area-inset-top)) max(6vw,24px) max(7vh,30px);background:linear-gradient(0deg,#080c0fd9,#080c0f55 55%,transparent);text-shadow:0 1px 10px #0008}.sc .pri{text-shadow:none}[data-mode=title] #title,[data-mode=result] #result,[data-mode=pause] #pause{display:flex}
@@ -38,7 +38,7 @@ dl{display:grid;grid-template-columns:auto auto;gap:4px 26px;margin:0;font-size:
 <div class="h" id="h-spd"><span id="spd">0</span><small>km/h</small></div>
 <div class="h" id="h-score"><span id="combo"></span><span id="score">0</span><small>点</small></div>
 <button id="dr">ドリフト</button>
-<div id="top"><button id="snd">音を消す</button><button id="pz">一時停止</button></div>
+<div id="top"><button id="look">画質</button><button id="snd">音を消す</button><button id="pz">一時停止</button></div>
 <section class="sc" id="title"><h1>夕凪ダウンヒル</h1><p>夕暮れの街の坂道を、海まで滑り降りる。車のすぐ横を抜け、カーブをドリフトで曲がるほど点が伸びます。</p>
 <p class="how k"><b>← →</b>曲がる<br><b>スペース</b>押している間ドリフト<br><b>↓</b>減速</p><p class="how t"><b>指を左右に</b>曲がる<br><b>右下のボタン</b>押している間ドリフト</p>
 <button class="pri" id="go">滑り出す</button></section>
