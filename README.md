@@ -8,6 +8,7 @@
 
 | ゲーム | 公開URL |
 |---|---|
+| 夕凪ダウンヒル（夕暮れの街を滑り降りる3Dロングボード） | https://kenkenta51-max.github.io/sample-game/games/yunagi-downhill/ |
 | CAKE RUN!（冬の町のケーキ配達便・3D配達ゲーム） | https://kenkenta51-max.github.io/sample-game/games/cake-run/ |
 | JINGLE ROUTE（サンタのよるみち配達便・3Dランゲーム） | https://kenkenta51-max.github.io/sample-game/games/jingle-route/ |
 | AURORA SLEIGH（トナカイ滑空ゲーム） | https://kenkenta51-max.github.io/sample-game/games/aurora-sleigh/ |
@@ -19,6 +20,8 @@
 | MOSTO はじめての接客 | https://kenkenta51-max.github.io/sample-game/games/mosto-first-shift/ |
 | お星さまキャッチ | https://kenkenta51-max.github.io/sample-game/games/hoshi-catch-game/ |
 
+夕凪ダウンヒルは、データが約39MBあるためWi-Fi推奨です。画質は右上のボタンで「軽い／標準／きれい」から選べます。作り方は `sources/yunagi-downhill/README.md` にあります。
+
 JINGLE ROUTE は、URLの最後に `?gallery` を付けると町の家8タイプを1軒ずつ見られます。
 
 CAKE RUN! は、タイトルの「DEMO 30s」か URL の `?demo` で約30秒のデモ（4エリア・配達・事故・アイテム・クリア演出）が自動再生されます。`?demo&loop` でくり返し再生します（リール動画の録画用）。
@@ -27,7 +30,7 @@ CAKE RUN! は、タイトルの「DEMO 30s」か URL の `?demo` で約30秒の�
 
 - `index.html`：一覧ページ（`games.json` から `scripts/build_index.py` で生成）
 - `games/<名前>/`：各ゲームの公開ファイル。ビルド不要でそのまま動きます
-- `sources/<名前>/`：Viteでビルドするゲームのソース（ぷかぷか島、MONSTER TRAIL）
+- `sources/<名前>/`：Viteでビルドするゲームのソース（ぷかぷか島、MONSTER TRAIL）と、データを作るスクリプト（夕凪ダウンヒル）
   - ぷかぷか島：`cd sources/pukapuka-island/app && npm install && npm run build` で作った `dist/` の中身を `games/pukapuka-island/` に置きます
   - MONSTER TRAIL：`cd sources/monster-trail/app && npm ci && npx vite build --outDir ../../../games/monster-trail --emptyOutDir`
 
