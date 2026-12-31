@@ -39,9 +39,7 @@ if 'geo' in what:
     for i in range(3):
         for k in 'PNUF': B.add(f'{k}{i}',D[f'{k}{i}'].astype(np.float16) if k!='F' else D[f'F{i}'].astype(np.uint16),0 if k!='F' else 3)
         for k in ('LP','LN','LU','LC'): B.add(f'{k}{i}',D[f'{k}{i}'].astype(np.float16))
-    B.save('trees',{}); D=np.load(sys.argv[8]+"/cars.npz"); B=Bin()
-    for i in range(6): P,N,U=D[f'P{i}'],D[f'N{i}'],D[f'U{i}']; B.add(f'P{i}',np.round(P*4000).astype(np.int16),12); B.add(f'N{i}',np.round(N*127).astype(np.int8),3); B.add(f'U{i}',np.round(np.clip(U,-3,1)*8000).astype(np.int16),8)
-    B.add('WP',np.round(D['WP']*16000).astype(np.int16)); B.add('WN',np.round(D['WN']*127).astype(np.int8)); B.add('WK',np.round(D['WK']*255).astype(np.uint8)); B.save('cars',{})
+    B.save('trees',{})      # the vehicles have their own packer: carpack.py
     lay=json.load(open(out+'/layout.json')); P=lay.pop('props'); D=np.load(sys.argv[9]); names=sorted({p[0] for p in P}); B=Bin(); [B.add(f'{n}_{k}',(np.round(D[f'{n}_{k}']*4000).astype(np.int16) if k=='V' else np.round(D[f'{n}_N']*127).astype(np.int8) if k=='N' else np.round(np.clip(D[f'{n}_U'],0,1)*65535).astype(np.uint16))) for n in names for k in 'VNU']; B.save('props',dict(at={n:[p[1:] for p in P if p[0]==n] for n in names})); json.dump(lay,open(dst+'/layout.json','w'),separators=(',',':'))
 def fill(a,ok,r=14):
     """spread good texels over the ones hidden behind sills and signs"""
@@ -84,9 +82,6 @@ if 'tex' in what:
     b=Image.open(tex+'/bark_brown_02_Diffuse_1k.jpg').resize((512,512),Image.LANCZOS); b.save(dst+'/bark.jpg',quality=82)
     for i in range(14):
         a=np.load(f'{rooms}/room_{i}.npy'); a=a*(.22/np.median(a.mean(2)))**.75; a=a/(1+np.maximum(a.max(2,keepdims=True)-.6,0)*.6); Image.fromarray((np.sqrt(np.clip(a/2.,0,1))*255+.5).astype(np.uint8)).save(f'{dst}/room{i}.jpg',quality=80)
-    car=sys.argv[8]
-    for i in range(6):
-        a=np.asarray(Image.open(f'{car}/car{i}.jpg').convert('RGB')); m=np.asarray(Image.open(f'{car}/car{i}_m.jpg').convert('RGB')); Image.fromarray(a).save(f'{dst}/car{i}.jpg',quality=80,subsampling=0); al=np.asarray(Image.open(f'{car}/car{i}_a.jpg').convert('L')); Image.fromarray(np.dstack([np.where(m[...,0]>127,255,al//2),m[...,1],m[...,2]]).astype(np.uint8)).save(f'{dst}/car{i}_m.jpg',quality=82,subsampling=0); Image.open(f'{car}/car{i}_h.png').convert('L').resize((512,512),Image.LANCZOS).save(f'{dst}/car{i}_h.png',optimize=True)
     print('textures %.1f MB'%(sum(os.path.getsize(f'{dst}/{f}') for f in os.listdir(dst) if f.endswith('.jpg'))/1e6))
 if 'probe' in what:
     import bpy; S=np.zeros((2048,2048,3),np.uint8)

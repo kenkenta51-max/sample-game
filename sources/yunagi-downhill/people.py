@@ -168,24 +168,3 @@ def bake(P,ix,ww,C,HD,TL):
             sh=C==4;q=np.einsum('nk,nkij,nj->ni',ww[sh],M[ix[sh]],np.c_[P[sh],np.ones(sh.sum())]);M[:,2,3]-=q[:,2].min()
             for i in range(len(BN)):out[a,f,i,:,:3]=C3@M[i,:,:3]@C3.T;out[a,f,i,:,3]=C3@M[i,:,3]
     return out
-AV='averagemuscle-averageweight';MN='averagemuscle-minweight';MX='averagemuscle-maxweight'
-CAST=[
- dict(body=dict(sex='male',race={'caucasian':1.},wt={AV:.8,MN:.2},h=1.80),hair='short',fit=.018),
- dict(body=dict(sex='female',race={'caucasian':.6,'asian':.4},wt={AV:.7,MN:.3},h=1.67),hair='long',bottom='skirt',hemz=.60,fit=.008,sleeve='short',bag=1),
- dict(body=dict(sex='male',race={'african':1.},wt={AV:1.},h=1.83),hair='crop',sleeve='short',bottom='shorts',fit=.016),
- dict(body=dict(sex='female',race={'african':.5,'caucasian':.5},wt={AV:1.},h=1.70),hair='bun',fit=.010,flare=1.4,bag=1),
- dict(body=dict(sex='male',race={'caucasian':1.},wt={AV:.5,MX:.5},old=.8,h=1.74),hair='crop',hat='brim',coat=1,hemz=.62,fit=.020),
- dict(body=dict(sex='female',race={'caucasian':1.},wt={AV:.8,MN:.2},h=1.72),hair='long',hairz=1.42,coat=1,hemz=.48,fit=.014,flare=.5),
-]
-if __name__=='__main__':
-    blob=bytearray();m={}
-    def put(k,a,t,*x):
-        a=np.ascontiguousarray(a).astype(t)
-        while len(blob)%4:blob.append(0)
-        m[k]=[len(blob),a.size,t,*x];blob.extend(a.tobytes())
-    Y=lambda v:np.stack([v[:,0],v[:,2],-v[:,1]],1);faces=[]
-    for i,s in enumerate(CAST):
-        P,N,I,C,ix,ww,HD,TL,fc=make(s);A=bake(P,ix,ww,C,HD,TL);faces.append([fc[0],-fc[1],fc[2]])
-        p=Y(P);lo=p.min(0);sc=p.max(0)-lo;put(f'p{i}_P',(p-lo)/sc*65535,'uint16',lo.tolist(),sc.tolist());put(f'p{i}_N',Y(N)*127,'int8');put(f'p{i}_I',I,'uint16');put(f'p{i}_C',C,'uint8');put(f'p{i}_J',ix,'uint8');put(f'p{i}_W',np.round(ww*255),'uint8');put(f'p{i}_A',A,'float32')
-        print(i,len(P),len(I),'walk step',np.ptp((A[0,:,BI['footL']]@np.append(Y(HD['footL'][None])[0],1))[:,2]).round(2))
-    m['info']=dict(n=len(CAST),bones=len(BN),frames=NF,clips=CL,face=faces);open(OUT+'people.bin','wb').write(blob);json.dump(m,open(OUT+'people.json','w'));print(len(blob))

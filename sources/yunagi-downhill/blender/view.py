@@ -92,15 +92,15 @@ def trees(out,npz,tex,bark):
     for j,(x,y,z,yaw,k,s) in enumerate(lay['trees']): res+=placed(M[j%3],(x,y,z),yaw,k)
     return res
 def parked(out,car,lod=True):
-    import colorsys
-    D=np.load(car+'/cars.npz'); T=json.load(open(car+'/cars.json')); M=[]; res=[]
+    T=json.load(open(car+'/cars.json')); WD=np.load(car+'/wheels.npz'); M=[]; res=[]
     for i,t in enumerate(T):
-        P,N,U=D[f'P{i}'],D[f'N{i}'],D[f'U{i}']; k=U[:,0,0]; ms=[]
-        for sel,mm in (((k>=0),carmat(car,i)),(k==-1,flat((.2,.2,.2),.34,1)),(k==-2,flat((.03,.03,.03),.4)),(k==-3,flat((.004,.004,.004),.9))): o=mesh(f'car{i}',P[sel],N[sel],dict(UVMap=U[sel]),None,mm); ms.append(o.data); bpy.data.objects.remove(o)
-        Wp=[];Wn=[];Wc=[]
+        D=np.load(f'{car}/car{i}.npz'); P,N,U=[D[a+'0'][D['I0'][:,[0,1,2,2]]] for a in 'PNU']; k=np.round(U[:,0,0]); k=np.where(U[:,0,0]>-.5,0,k); ms=[]
+        for sel,mm in ((k==0,carmat(car,i)),(k==-1,flat((.2,.2,.2),.34,1)),(k==-2,flat((.03,.03,.03),.4)),(k==-3,flat((.004,.004,.004),.9)),(k==-4,flat((.7,.7,.7),.05))):
+            if sel.any(): o=mesh(f'car{i}',P[sel],N[sel],dict(UVMap=U[sel]),None,mm); ms.append(o.data); bpy.data.objects.remove(o)
+        Wp=[];Wn=[];Wc=[]; q=str(i%3) if i<5 else '1'; I=WD['I'+q][:,[0,1,2,2]]; J=WD['I'+q][:,[2,1,0,0]]; w_=t['W']/2-(.155 if i<5 else .2)
         for x in t['wh']:
-            for sd in (-1,1): A=D['WP']*np.array([sd,t['wr'],t['wr']])+np.array([sd*(t['W']/2-.15),t['wr'],x-t['L']/2]); B=D['WN']*np.array([sd,1,1]); Wp.append(A if sd>0 else A[:,::-1]); Wn.append(B if sd>0 else B[:,::-1]); Wc.append(D['WK'][:,:3])
-        w=mesh(f'wheels{i}',np.concatenate(Wp).astype(np.float32),np.concatenate(Wn),None,dict(c=(np.concatenate(Wc),'POINT')),attr('c')); ms.append(w.data); bpy.data.objects.remove(w); M.append(ms)
+            for sd in (-1,1): A=(WD['P'+q]*np.array([sd,t['wr'],t['wr']])+np.array([sd*w_,t['wr'],x-t['L']/2]))[I if sd>0 else J]; B=(WD['N'+q]*np.array([sd,1,1]))[I if sd>0 else J]; Wp.append(A); Wn.append(B); Wc.append(WD['K'+q][:,:3][I if sd>0 else J])
+        w=mesh(f'wheels{i}',np.concatenate(Wp).astype(np.float32),np.concatenate(Wn),None,dict(c=(np.concatenate(Wc).reshape(-1,3),'POINT')),attr('c')); ms.append(w.data); bpy.data.objects.remove(w); M.append(ms)
     for c in json.load(open(out+'/parked.json')): res+=placed(M[c['type']],c['p'],-C.heading(c['s'])+(math.pi if c['dir']<0 else 0)+c['yaw'],1.,(-1 if c['dir']>0 else 1)*math.atan(C.slope(c['s'])))
     for o in res: q=(hash((round(o.location.x,2),round(o.location.y,2)))%1000)/1000; o.color=(*[(.20,.21,.215),(.012,.015,.018),(.20,.014,.013),(.014,.036,.078),(.54,.51,.45),(.078,.10,.07),(.27,.32,.36),(.028,.115,.145)][int(q*8)],1)
     return res
@@ -108,7 +108,7 @@ def flat(c,r,coat=0): q=bpy.data.materials.new('p'); q.use_nodes=True; b_=q.node
 def ob(t,b_): i=t.nodes.new('ShaderNodeObjectInfo'); t.links.new(i.outputs['Color'],b_.inputs['Base Color'])
 def attr(n): m=bpy.data.materials.new('w'); m.use_nodes=True; at=m.node_tree.nodes.new('ShaderNodeAttribute'); at.attribute_name=n; b_=m.node_tree.nodes['Principled BSDF']; m.node_tree.links.new(at.outputs[0],b_.inputs['Base Color']); b_.inputs['Roughness'].default_value=.45; return m
 def carmat(car,i):
-    m=bpy.data.materials.new('car'); m.use_nodes=True; t=m.node_tree; N=t.nodes; L=t.links.new; bs=N['Principled BSDF']; I=lambda f,c:(lambda q:(setattr(q,'image',bpy.data.images.load(f,check_existing=True)),setattr(q.image.colorspace_settings,'name',c),q)[2])(N.new('ShaderNodeTexImage')); a=I(f'{car}/car{i}.jpg','sRGB'); k=I(f'{car}/car{i}_a.jpg','Non-Color'); g=I(f'{car}/car{i}_m.jpg','Non-Color'); hh=I(f'{car}/car{i}_h.png','Non-Color'); x=N.new('ShaderNodeMix'); x.data_type='RGBA'; x.blend_type='MULTIPLY'; oi=N.new('ShaderNodeObjectInfo'); L(oi.outputs['Color'],x.inputs[7]); L(k.outputs[0],x.inputs[0]); L(a.outputs[0],x.inputs[6]); L(x.outputs[2],bs.inputs['Base Color']); s=N.new('ShaderNodeSeparateColor'); L(g.outputs[0],s.inputs[0]); L(s.outputs[1],bs.inputs['Roughness']); L(k.outputs[0],bs.inputs['Coat Weight']); L(hh.outputs[0],bs.inputs['Alpha']); return m
+    m=bpy.data.materials.new('car'); m.use_nodes=True; t=m.node_tree; N=t.nodes; L=t.links.new; bs=N['Principled BSDF']; I=lambda f,c:(lambda q:(setattr(q,'image',bpy.data.images.load(f,check_existing=True)),setattr(q.image.colorspace_settings,'name',c),q)[2])(N.new('ShaderNodeTexImage')); a=I(f'{car}/car{i}.png','sRGB'); k=I(f'{car}/car{i}_a.png','Non-Color'); g=I(f'{car}/car{i}_m.png','Non-Color'); x=N.new('ShaderNodeMix'); x.data_type='RGBA'; x.blend_type='MULTIPLY'; oi=N.new('ShaderNodeObjectInfo'); L(oi.outputs['Color'],x.inputs[7]); L(k.outputs[0],x.inputs[0]); L(a.outputs[0],x.inputs[6]); L(x.outputs[2],bs.inputs['Base Color']); s=N.new('ShaderNodeSeparateColor'); L(g.outputs[0],s.inputs[0]); L(s.outputs[1],bs.inputs['Roughness']); L(k.outputs[0],bs.inputs['Coat Weight']); return m
 def build(out,tex,sky,plain=False,only=None,extra=None,fine=None):
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; Z=np.load(out+'/town.npz'); g={k[2:]:Z[k] for k in Z.files if k[0]=='g'}; w={k[2:]:Z[k] for k in Z.files if k[0]=='w'}; l={k[2:]:Z[k] for k in Z.files if k[0]=='l'}; O={}
     for i,k in enumerate(LAYERS):

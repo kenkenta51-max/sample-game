@@ -1,35 +1,39 @@
-// Passers-by: six bodies, each drawn as one instanced mesh and skinned on the GPU from baked clips.
+// Passers-by: eight walkers and two sitters, each with their own clothes, hair and gait. Instanced, moved on the GPU from baked poses,
+// painted from two picture sheets per person: colour (alpha: which cloth takes the wearer's own colour) and relief (alpha: shade in the folds).
 import * as THREE from 'three';
-import { NOISE } from './shaders.js';
 export const CLIP = { walk: 0, stand: 1, phone: 2, sit: 3, chat: 4 }, STRIDE = 1.5;   // metres walked per cycle
-const SKIN = [0xc99a7c, 0xe0b596, 0x8a5a3e, 0xb98262, 0xd9ab8d, 0xe3bda2].map(c => new THREE.Color(c)), HAIR = [0x2a1d14, 0x5a3a20, 0x120e0c, 0x1d1410, 0x8d8780, 0x9a6a35].map(c => new THREE.Color(c));
-const TOPS = [0x31465c, 0xb9ab92, 0x7d2f2a, 0xd8d3c6, 0x4a5a45, 0xc48a3a, 0x262a31, 0x8fa5b5, 0x9c5a4a, 0x5d4a63].map(c => new THREE.Color(c)), LEGS = [0x2b3547, 0x1d1f24, 0x6d6250, 0x3f4a5a, 0x8d8570, 0x40302a].map(c => new THREE.Color(c)), ACC = [0x5b3a22, 0x1c1c1f, 0x7a6a50, 0x8a2f25].map(c => new THREE.Color(c));
+const ROW = [0, 1, 2, 0, 3], C = a => a.map(c => new THREE.Color(c)), WALK = 8;
+// cloth colours that suit each garment: [upper], [lower]
+const TOP = [[0x7d93ab, 0xd9d6cc, 0x8a9a86, 0xc2a7a0], [0xcfc3aa, 0x7f3a35, 0x5d6b78, 0xb98c4a], [0xe2dfd6, 0x3b5a6e, 0xa8472f, 0x4d5a45], [0x7f9bb8, 0x4c6280, 0x2f3d50], [0x6d665a, 0x3f434b, 0x7b6a52], [0xb08c62, 0x7a2f2c, 0x3c4a5c, 0x8b8a84], [0x8a8f94, 0x4a5b48, 0x7c3b34, 0x34435c], [0x4b5468, 0x5f5a50, 0x3a3d44], [0xe8e4da, 0xd8c9b0], [0x9db4c6, 0xd8d2c2, 0x92a08a]].map(C);
+const LEG = [[0x53688c, 0x3c4a63, 0x6f7f96], [0x8a7258, 0x5b5f6b, 0x7c4a42], [0xb09a78, 0x59604e, 0x4a5262], [0x3a3c42, 0x8b7d66], [0x6d675c, 0x4a4b50], [0x34363c, 0x4a4038], [0x4a5f85, 0x34415a], [0x7d7360, 0x3f434b], [0x6b86ad, 0x4f678c], [0x55534f, 0x6e6552]].map(C);
 const HEAD = /* glsl */`
- attribute vec3 bi,bw; attribute float part; attribute vec3 anim; attribute vec3 cSkin,cHair,cTop,cLeg,cAcc; uniform sampler2D bones; varying vec3 vCol,vRest; varying float vPart;
+ attribute vec4 bi,bw; attribute vec2 uvp; attribute float part; attribute vec3 anim; attribute vec3 cTop,cLeg; uniform sampler2D bones; varying vec3 vTop,vLeg; varying vec2 vUvp; varying float vPart;
  mat4 boneAt(float b,float row){ int x=int(b)*3,y=int(row); vec4 a=texelFetch(bones,ivec2(x,y),0),c=texelFetch(bones,ivec2(x+1,y),0),d=texelFetch(bones,ivec2(x+2,y),0); return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.); }
- mat4 skinAt(float row){ return boneAt(bi.x,row)*bw.x+boneAt(bi.y,row)*bw.y+boneAt(bi.z,row)*bw.z; }
+ mat4 skinAt(float row){ return boneAt(bi.x,row)*bw.x+boneAt(bi.y,row)*bw.y+boneAt(bi.z,row)*bw.z+boneAt(bi.w,row)*bw.w; }
  mat4 skinM(){ float f=fract(anim.y)*24.,i=floor(f),r=anim.x*24.; return skinAt(r+i)*(1.-(f-i))+skinAt(r+mod(i+1.,24.))*(f-i); }`;
-export function buildPeople(D, setup, scene, max, level = 0) {   // level 0 near, 1 middle, 2 far
-  const { n, bones, frames, clips, face } = D.info, kinds = [];
+export function buildPeople(D, pics, setup, scene, max, level = 0) {   // level 0 near, 1 middle, 2 far
+  const { n, bones, frames, clips, tris } = D.info, kinds = [], uni = { fCol: { value: pics[0] }, fRel: { value: pics[1] } };
   for (let i = 0; i < n; i++) {
-    const g = new THREE.InstancedBufferGeometry(), k = 'p' + i; g.setAttribute('position', new THREE.BufferAttribute(D.pos(k + '_P'), 3)); g.setAttribute('normal', new THREE.BufferAttribute(D.get(k + '_N'), 3, true)); { const I = D.get(k + ['_I', '_M', '_L'][level]), S = D.get(k + '_L'), a = new Uint16Array(I.length + S.length); a.set(I); a.set(S, I.length); g.setIndex(new THREE.BufferAttribute(a, 1)); g.setDrawRange(0, I.length); g.userData.r = [I.length, S.length]; }
-    g.setAttribute('bi', new THREE.BufferAttribute(D.get(k + '_J'), 3)); g.setAttribute('bw', new THREE.BufferAttribute(D.get(k + '_W'), 3, true)); g.setAttribute('part', new THREE.BufferAttribute(D.get(k + '_C'), 1));
-    const anim = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); anim.setUsage(THREE.DynamicDrawUsage); g.setAttribute('anim', anim); const cols = {}; for (const c of ['cSkin', 'cHair', 'cTop', 'cLeg', 'cAcc']) g.setAttribute(c, cols[c] = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3));
-    const t = new THREE.DataTexture(D.get(k + '_A').slice(), bones * 3, frames * clips.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true;
-    const vs = sh => { sh.uniforms.bones = { value: t }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <begin_vertex>', `mat4 sk=skinM(); vec3 transformed=(sk*vec4(position,1.)).xyz; vRest=position; vPart=part; vCol=part<.5?cSkin:part<1.5?cHair:part<2.5?cTop:part<3.5?cLeg:part<4.5?cAcc*.55:cAcc;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=mat3(skinM())*normal;'); };
-    const m = setup(new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide }), sh => { vs(sh);
-      const [, fy, fz] = face[i], k = face[i][2], y0 = face[i][0]; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n varying vec3 vCol,vRest; varying float vPart; ${NOISE}`).replace('#include <map_fragment>', /* glsl */`vec3 c=vCol; float pt=floor(vPart+.5);
-        if(pt<.5){ vec3 f=vec3(abs(vRest.x),vRest.y-${y0.toFixed(4)},vRest.z-${fy.toFixed(4)})/${k.toFixed(4)}; if(f.z>.03&&f.y>.0){ float e=length((f.xy-vec2(.032,.112))/vec2(.0135,.0055)); c=mix(c,vec3(.03,.02,.018),smoothstep(1.25,.8,e)); c=mix(c,cHairF(),0.); float br=length((f.xy-vec2(.034,.130-.12*abs(f.x-.034)))/vec2(.019,.0035)); c=mix(c,c*.35,smoothstep(1.3,.7,br)); float lp=length((f.xy-vec2(0.,.043))/vec2(.024,.0065)); c=mix(c,c*vec3(.72,.42,.40),smoothstep(1.2,.7,lp)); c*=1.-.25*smoothstep(.02,.0,abs(f.x-.03))*smoothstep(.02,.0,abs(f.y-.118)); } c*=.93+.12*fb(vRest.xy*40.); }
-        else if(pt<1.5) c*=.6+.8*vn(vec2(vRest.x*260.,vRest.z*260.+vRest.y*30.)); else if(pt<3.5) c*=.80+.4*fb(vRest.xy*vec2(9.,5.)+vRest.z*7.); if(pt>3.5&&pt<4.5&&vRest.y<.022) c=vec3(.42,.40,.37);
-        diffuseColor.rgb=c;`).replace('c=mix(c,cHairF(),0.);', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vPart<.5?.55:vPart>3.5?.5:.9;'); });
-    const mesh = new THREE.InstancedMesh(g, m, max); mesh.castShadow = level === 0; mesh.receiveShadow = level === 0; mesh.onBeforeShadow = () => g.setDrawRange(...g.userData.r); mesh.onAfterShadow = () => g.setDrawRange(0, g.userData.r[0]); mesh.frustumCulled = false; mesh.count = 0; const dm = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dm.onBeforeCompile = vs; mesh.customDepthMaterial = dm; scene.add(mesh); kinds.push({ mesh, anim, cols });
+    const g = new THREE.InstancedBufferGeometry(), k = 'p' + i, at = (nm, a, s, z) => g.setAttribute(nm, new THREE.BufferAttribute(a, s, z)), most = i < WALK ? max : max * 2;
+    const P = D.get(k + '_P'), pf = new Float32Array(P.length); for (let j = 0; j < P.length; j++) pf[j] = P[j] / 16000; at('position', pf, 3); at('normal', D.get(k + '_N'), 3, true); at('uvp', D.get(k + '_U'), 2, true); at('bi', D.get(k + '_J'), 4); at('bw', D.get(k + '_W'), 4, true); at('part', D.get(k + '_C'), 1);
+    const T = tris[i], off = [0, T[0] * 3, (T[0] + T[1]) * 3]; g.setIndex(new THREE.BufferAttribute(D.get(k + '_I').slice(), 1)); g.setDrawRange(off[level], T[level] * 3);
+    const inst = nm => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(nm, a); return a; }, anim = inst('anim'), cols = { cTop: inst('cTop'), cLeg: inst('cLeg') };
+    const q = D.get(k + '_A'), w = bones * 3, h = frames * clips[i], B = new Float32Array(w * h * 4); for (let c = 0, s = 0; c < clips[i]; c++) for (let b = 0; b < bones; b++) for (let r = 0; r < 3; r++) for (let e = 0; e < 4; e++) for (let f = 0; f < frames; f++) B[((c * frames + f) * w + b * 3 + r) * 4 + e] = q[s++] / 16000;
+    const t = new THREE.DataTexture(B, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; const fine = level === 0;
+    const vs = sh => { sh.uniforms.bones = { value: t }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD + (fine ? '\n varying mat3 vSk;' : '')).replace('#include <begin_vertex>', `vec3 transformed=(skinM()*vec4(position,1.)).xyz; vUvp=uvp; vPart=part; vTop=cTop; vLeg=cLeg;`).replace('#include <beginnormal_vertex>', `mat3 sk3=mat3(skinM()); vec3 objectNormal=sk3*normal;${fine ? '\n#ifdef USE_INSTANCING\n vSk=normalMatrix*mat3(instanceMatrix)*sk3;\n#else\n vSk=normalMatrix*sk3;\n#endif' : ''}`); };
+    const m = setup(new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide }), sh => { vs(sh); Object.assign(sh.uniforms, uni);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n varying vec3 vTop,vLeg; varying vec2 vUvp; varying float vPart; uniform mediump sampler2DArray fCol${fine ? ',fRel; varying mat3 vSk;' : ';'}`)
+        .replace('#include <map_fragment>', /* glsl */`vec4 pc=texture(fCol,vec3(vUvp,${i}.)); ${fine ? `vec4 rl=texture(fRel,vec3(vUvp,${i}.));` : ''} diffuseColor.rgb=pc.rgb*mix(mix(vec3(1.),vTop,smoothstep(.15,.35,pc.a)),vLeg,smoothstep(.65,.85,pc.a));`)
+        .replace('#include <roughnessmap_fragment>', 'float pt=floor(vPart+.5); float roughnessFactor=pt<.5?.50:pt<1.5?.12:pt<2.5?.68:pt<5.5?.90:pt<6.5?.48:pt<7.5?.62:pt<8.5?.95:.2;');
+      if (fine) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'normal=normalize(normal+vSk*((rl.rgb*255.-128.)/127.));').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=rl.a; reflectedLight.indirectSpecular*=rl.a*rl.a; reflectedLight.directDiffuse*=.55+.45*rl.a; if(pt<.5) reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.10,.028,.014)*smoothstep(.0,.25,luminance(reflectedLight.directDiffuse));'); });
+    const mesh = new THREE.InstancedMesh(g, m, most); mesh.castShadow = mesh.receiveShadow = fine; mesh.onBeforeShadow = () => g.setDrawRange(off[2], T[2] * 3); mesh.onAfterShadow = () => g.setDrawRange(off[level], T[level] * 3); mesh.frustumCulled = false; mesh.count = 0; const dm = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dm.onBeforeCompile = vs; mesh.customDepthMaterial = dm; scene.add(mesh); kinds.push({ mesh, anim, cols, most });
   }
   const o = new THREE.Object3D();
   return {
     kinds, reset() { for (const k of kinds) k.mesh.count = 0; },
-    // one person this frame. id fixes the outfit.
-    put(id, pos, yaw, clip, phase) { const kd = (id * 7 + (id >> 3)) % n, K = kinds[kd], i = K.mesh.count; if (i >= max) return; K.mesh.count++; o.position.copy(pos); o.rotation.set(0, yaw, 0); const z = .96 + ((id * 13) % 9) * .01; o.scale.setScalar(z); o.updateMatrix(); K.mesh.setMatrixAt(i, o.matrix); K.anim.setXYZ(i, clip, phase, 0);
-      const s = (c, col) => K.cols[c].setXYZ(i, col.r, col.g, col.b); s('cSkin', SKIN[kd]); s('cHair', HAIR[(kd + (id % 3 ? 0 : id)) % 6]); s('cTop', TOPS[(id * 3 + 1) % 10]); s('cLeg', LEGS[(id * 5) % 6]); s('cAcc', ACC[id % 4]); },
+    // one person this frame. id fixes who it is and what they wear.
+    put(id, pos, yaw, clip, phase) { const kd = clip === CLIP.sit ? WALK + (id * 3 + (id >> 2)) % (n - WALK) : (id * 5 + (id >> 3)) % WALK, K = kinds[kd], i = K.mesh.count; if (i >= K.most) return; K.mesh.count++; o.position.copy(pos); o.rotation.set(0, yaw, 0); o.scale.setScalar(.965 + ((id * 13) % 9) * .008); o.updateMatrix(); K.mesh.setMatrixAt(i, o.matrix); K.anim.setXYZ(i, ROW[clip], phase, 0);
+      const s = (c, col) => K.cols[c].setXYZ(i, col.r, col.g, col.b); s('cTop', TOP[kd][(id * 3 + (id >> 4)) % TOP[kd].length]); s('cLeg', LEG[kd][(id * 5 + (id >> 2)) % LEG[kd].length]); },
     flush() { for (const k of kinds) { k.mesh.instanceMatrix.needsUpdate = k.anim.needsUpdate = true; for (const c in k.cols) k.cols[c].needsUpdate = true; } }
   };
 }

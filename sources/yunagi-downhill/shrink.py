@@ -1,5 +1,5 @@
-"""Pack rider and passers-by for the game: fewer cloth components, thinned hard parts, light stand-ins for shadows and distance.
-usage: shrink.py <folder with rider/people .json+.bin as exported> <game assets folder>"""
+"""Pack the rider for the game: fewer cloth components, thinned hard parts, light stand-ins for shadows.
+usage: shrink.py <folder with rider.json+.bin as exported> <game assets folder>"""
 import sys, json, zlib, numpy as np
 src,dst=sys.argv[1:3]
 def coarse(P,I,cell,part=None):
@@ -30,11 +30,3 @@ for n,c in dict(shirt=.034,jeans=.030,skin=.022,glove=.012).items(): T=coarse(po
 for n,c in dict(helmet=.02,shoeL=.02,shoeR=.02,board=.03).items(): T=coarse(pos(m,g,n+'_P'),g(n+'_I').astype(np.int64),c); print('shadow',n,len(T)); o.add(n+'_S',T.ravel().astype(np.uint16),3)
 for n,q in KEEP.items(): I[n]['K']=q
 o.save('rider',I)
-m,g=load('people'); o=Out()
-for k in m:
-    if k=='info': continue
-    a=g(k); o.add(k,a,3 if k.endswith('_P') or k.endswith('_I') else 0,**(dict(lo=m[k][3],sc=m[k][4]) if len(m[k])>3 else {}))
-for i in range(m['info']['n']):
-    P=pos(m,g,f'p{i}_P'); T0=g(f'p{i}_I').astype(np.int64); C=g(f'p{i}_C')
-    for e,c in (('M',.026),('L',.055)): T=coarse(P,T0,c,C); print(i,e,len(T0)//3,'->',len(T)); o.add(f'p{i}_{e}',T.ravel().astype(np.uint16),3)
-o.save('people',m['info'])

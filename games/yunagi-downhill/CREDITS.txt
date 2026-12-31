@@ -16,6 +16,6 @@ MakeHuman Community (https://github.com/makehumancommunity/makehuman) - CC0 1.0 
   base mesh, rig, weights, body targets  滑る人と通行人の体、骨格
 
 three.js r185 - MIT (vendor/three/LICENSE)
-Blender / Cycles（街の生成と、光の計算に使用。ゲームには含まれない）
+Blender / Cycles（街の生成、光の計算、通行人の服の計算に使用。ゲームには含まれない）
 
-街並み、店内、車、街路樹の形、店の看板（架空の店）、服、ヘルメット、靴、グローブ、ボード、海、遠景、背中のプリント、効果音は、この作品のために作成。
+街並み、店内、車、街路樹の形、店の看板（架空の店）、服、髪、かばん、帽子、ヘルメット、靴、グローブ、ボード、海、遠景、背中のプリント、効果音は、この作品のために作成。
