@@ -1,0 +1,4 @@
+"""Thin a mesh with Blender's edge collapse, which keeps open rims in place. usage: thin.py <in.npz: v,t> <out.npz> <triangles>"""
+import bpy, sys, numpy as np
+D=np.load(sys.argv[1]); n=int(sys.argv[3]); bpy.ops.wm.read_factory_settings(use_empty=True); me=bpy.data.meshes.new('m'); me.from_pydata(D['v'].tolist(),[],D['t'].tolist()); o=bpy.data.objects.new('m',me); bpy.context.scene.collection.objects.link(o)
+m=o.modifiers.new('d','DECIMATE'); m.ratio=min(1,n/len(D['t'])); m.use_collapse_triangulate=True; q=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); q.calc_loop_triangles(); v=np.zeros(len(q.vertices)*3); q.vertices.foreach_get('co',v); t=np.zeros(len(q.loop_triangles)*3,int); q.loop_triangles.foreach_get('vertices',t); np.savez(sys.argv[2],v=v.reshape(-1,3),t=t.reshape(-1,3))

@@ -1,0 +1,7 @@
+cloth
+*.in
+*.out
+*.npz
+*.pkl
+__pycache__/
+makehuman/

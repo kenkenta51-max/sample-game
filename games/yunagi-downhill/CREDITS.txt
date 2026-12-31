@@ -1,0 +1,21 @@
+夕凪ダウンヒル使用素材
+
+Poly Haven (https://polyhaven.com) - CC0 1.0
+  table_mountain_1_puresky   空と環境光
+  factory_brick, red_brick_03, yellow_brick, brick_wall_13, white_sandstone_blocks_02  れんが、石の壁
+  painted_plaster_wall, plastered_wall_04, white_stucco_02, concrete_wall_007  漆喰の壁、石の縁取り
+  roof_slates_03             屋根
+  asphalt_04, cobblestone_square, concrete_pavement  車道、石畳、歩道
+  bark_brown_02              街路樹の幹
+  island_tree_02, periwinkle_plant  葉と花（模様のみ使用）
+  street_lamp_01, outdoor_table_chair_set_01, potted_plant_02, planter_box_02,
+  metal_trash_can, standing_chalkboard_01, water_manhole_cover  街灯、カフェの席、植木、ごみ箱、看板、ふた
+  denim_fabric_04, cotton_jersey  ジーンズ、Tシャツの織り目
+
+MakeHuman Community (https://github.com/makehumancommunity/makehuman) - CC0 1.0 (assets)
+  base mesh, rig, weights, body targets  滑る人と通行人の体、骨格
+
+three.js r185 - MIT (vendor/three/LICENSE)
+Blender / Cycles（街の生成、光の計算、通行人の服の計算に使用。ゲームには含まれない）
+
+街並み、店内、車、街路樹の形、店の看板（架空の店）、服、髪、かばん、帽子、ヘルメット、靴、グローブ、ボード、海、遠景、背中のプリント、効果音は、この作品のために作成。

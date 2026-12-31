@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>夕凪ダウンヒル</title>
+<meta name="description" content="人や車が行き交う夕暮れの街を、ロングボードで港まで滑り降りる3Dゲーム。">
+<meta property="og:title" content="夕凪ダウンヒル">
+<meta property="og:description" content="車すれすれを抜けて、夕暮れの街を港まで一気に滑り降りろ！">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0c1013;overflow:hidden;color:#f3efe6;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .8s}.ready #c{opacity:1}
+#msg{position:fixed;inset:0;display:grid;place-items:center;font-size:15px;color:#b9b5aa;transition:opacity .4s;pointer-events:none}.ready #msg{opacity:0}
+.h{position:fixed;pointer-events:none;text-shadow:0 1px 8px #000b;font-variant-numeric:tabular-nums;visibility:hidden}[data-mode=ride] .h,[data-mode=pause] #h-time,[data-mode=pause] #map{visibility:visible}
+#h-time{left:max(22px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));font-size:26px;font-weight:600}
+#h-spd{left:max(22px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom))}#spd{font-size:46px;font-weight:700;letter-spacing:-.02em}#h-spd small{font-size:15px;margin-left:5px}
+#h-score{right:max(22px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));text-align:right;font-size:30px;font-weight:700}#combo{color:#ffb86b;margin-right:10px;font-size:24px}#h-score small{font-size:15px;font-weight:400;margin-left:4px}
+#map{right:max(14px,env(safe-area-inset-right));top:max(62px,calc(env(safe-area-inset-top) + 58px));width:96px;height:152px}
+#pop{left:50%;bottom:4%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}#pop div{font-size:22px;font-weight:700;transition:opacity .25s;animation:in .16s ease-out}#pop div+div{font-size:16px;opacity:.75}#pop .bad{color:#ff9d86}#pop .out{opacity:0}@keyframes in{from{transform:translateY(8px);opacity:0}}
+#top{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;z-index:3}#pz{display:none}[data-mode=ride] #pz{display:block}[data-mode=ride] #look,[data-mode=load] #top{display:none}
+button{font:inherit;font-size:14px;color:inherit;background:#10161bb8;border:1px solid #ffffff2e;border-radius:6px;min-height:42px;padding:0 16px;cursor:pointer;touch-action:manipulation}button:hover{background:#1c252ce0}button:focus-visible{outline:2px solid #f0a35a;outline-offset:2px}
+.pri{background:#f3efe6;color:#12181c;font-weight:700;font-size:16px;min-height:50px;padding:0 30px}.pri:hover{background:#fff}
+.sc{position:fixed;inset:0;display:none;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:16px;padding:max(28px,env(safe-area-inset-top)) max(6vw,24px) max(7vh,30px);background:linear-gradient(0deg,#080c0fd9,#080c0f55 55%,transparent);text-shadow:0 1px 10px #0008}.sc .pri{text-shadow:none}[data-mode=title] #title,[data-mode=result] #result,[data-mode=pause] #pause{display:flex}
+h1{margin:0;font-size:clamp(38px,7vw,72px);line-height:1.1;letter-spacing:.02em}h2{margin:0;font-size:32px}p{margin:0;line-height:1.75;font-size:15px;max-width:34em}
+.how b{display:inline-block;min-width:6.5em;font-weight:600}.touch .k{display:none}html:not(.touch) .t{display:none}
+dl{display:grid;grid-template-columns:auto auto;gap:4px 26px;margin:0;font-size:17px;font-variant-numeric:tabular-nums}dt{opacity:.8}dd{margin:0;font-weight:700;text-align:right}#r-new{color:#ffc27d;font-weight:700}#r-new:empty{display:none}
+#dr{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(84px,calc(env(safe-area-inset-bottom) + 76px));width:104px;height:104px;border-radius:50%;display:none;touch-action:none;font-weight:700;padding:0}.touch[data-m] #dr,.touch [data-mode=ride] #dr,.touch body[data-mode=ride] #dr{display:block}#dr:active{background:#f0a35acc;color:#12181c}
+.hide #top,.hide .h,.hide #dr{display:none!important}
+@media(max-width:560px){#h-score{font-size:24px}#spd{font-size:38px}#pop{bottom:27%}#map{width:76px;height:120px}p{font-size:14px}}
+@media(max-height:460px){.sc{gap:9px;padding-bottom:18px}h1{font-size:34px}p{line-height:1.5;font-size:13px}#map{height:110px;width:70px}dl{font-size:14px}#dr{width:86px;height:86px}}
+@media(prefers-reduced-motion:reduce){#pop div{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body data-mode="load">
+<canvas id="c" aria-label="夕暮れの街の坂道をロングボードで滑り降りるゲーム画面"></canvas>
+<div id="msg" role="status">読み込み中</div>
+<div class="h" id="h-time"><span id="time">0:00.00</span></div>
+<canvas class="h" id="map" width="120" height="190" aria-hidden="true"></canvas>
+<div class="h" id="pop" aria-live="polite"></div>
+<div class="h" id="h-spd"><span id="spd">0</span><small>km/h</small></div>
+<div class="h" id="h-score"><span id="combo"></span><span id="score">0</span><small>点</small></div>
+<button id="dr">ドリフト</button>
+<div id="top"><button id="look">画質</button><button id="snd">音を消す</button><button id="pz">一時停止</button></div>
+<section class="sc" id="title"><h1>夕凪ダウンヒル</h1><p>夕暮れの街の坂道を、海まで滑り降りる。車のすぐ横を抜け、カーブをドリフトで曲がるほど点が伸びます。</p>
+<p class="how k"><b>← →</b>曲がる<br><b>スペース</b>押している間ドリフト<br><b>↓</b>減速</p><p class="how t"><b>指を左右に</b>曲がる<br><b>右下のボタン</b>押している間ドリフト</p>
+<button class="pri" id="go">滑り出す</button></section>
+<section class="sc" id="pause"><h2>一時停止中</h2><button class="pri" id="res">続ける</button><button id="quit">最初からやり直す</button></section>
+<section class="sc" id="result"><h2>ゴール</h2><div id="r-new"></div><dl><dt>タイム</dt><dd id="r-time"></dd><dt>得点</dt><dd id="r-score"></dd><dt>最高速</dt><dd id="r-top"></dd><dt>衝突</dt><dd id="r-hit"></dd></dl><p id="r-best"></p><button class="pri" id="again">もう一度滑る</button></section>
+<script>if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('touch')</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
